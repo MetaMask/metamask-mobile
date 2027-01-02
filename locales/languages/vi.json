@@ -84,10 +84,6 @@
       "message": "Trang web này đang đề xuất một mức phí mạng cao hơn mức cần thiết. Hãy chỉnh sửa phí mạng để trả ít hơn.",
       "edit_action": "Chỉnh sửa phí mạng"
     },
-    "signed_or_submitted_perps_deposit": {
-      "title": "Đang nạp tiền",
-      "message": "Chờ giao dịch nạp tiền cuối cùng hoàn tất trước khi thực hiện giao dịch khác."
-    },
     "signed_or_submitted_pay_token": {
       "title": "Giao dịch đang chờ xử lý",
       "message": "Bạn có một giao dịch đang chờ xử lý trên mạng này. Hãy đợi giao dịch hoàn tất hoặc chọn một token trên mạng khác."
@@ -129,12 +125,16 @@
     "pay_amount_too_low": {
       "message": "Số tiền này thấp hơn mức tối thiểu cho tuyến giao dịch này. Hãy nhập số tiền lớn hơn để tiếp tục."
     },
+    "pay_amount_too_high": {
+      "message": "This amount is above the maximum for this route. Enter a lower amount to continue.",
+      "message_with_alternative": "Max deposit per transaction: {{amount}}. You can deposit with {{token}} on {{chain}} for higher limits."
+    },
     "account_no_funds": {
       "message": "Không có tiền khả dụng. Hãy sử dụng tài khoản khác.",
       "title": "Không đủ tiền"
     },
     "money_account_no_funds": {
-      "message": "Để gửi tiền, hãy nạp tiền vào Money Account."
+      "message": "Add funds to MetaMask Money to send."
     },
     "fiat_buy_amount_limit": {
       "title": "Số tiền nằm ngoài phạm vi"
@@ -158,6 +158,14 @@
     "mmpay_hardware_account": {
       "title": "Ví không được hỗ trợ",
       "message": "Ví cứng hiện chưa được hỗ trợ.\nĐổi ví để tiếp tục."
+    },
+    "predict_deposit_account_unsupported": {
+      "title": "Account not supported",
+      "message": "You can't add funds from this account yet. Switch to another account to continue."
+    },
+    "predict_deposit_plan_expiring": {
+      "message": "This deposit offer is about to expire. Tap the amount, then Continue to get a new one.",
+      "invalidated_message": "This deposit offer is no longer available. Tap the amount, then Continue to get a new one."
     },
     "address_poisoning": {
       "title": "Đã phát hiện hành vi đầu độc địa chỉ",
@@ -1232,7 +1240,7 @@
     "create_virtual_bank_account": {
       "navbar_title": "Tài khoản ngân hàng",
       "title": "Nạp tiền từ ngân hàng của bạn",
-      "description": "Lấy thông tin tài khoản để nạp tiền từ ngân hàng vào Money Account.",
+      "description": "Get account details to add funds from your bank to MetaMask Money.",
       "feature_no_fees_title": "MetaMask không thu phí",
       "feature_no_fees_description": "Chúng tôi không thu phí nạp tiền. Ngân hàng của bạn có thể thu phí.",
       "feature_arrives_title": "Đến trong {{timeframe}}",
@@ -1280,7 +1288,7 @@
       },
       "unavailable": {
         "title": "Khu vực của bạn chưa được hỗ trợ",
-        "description": "Cư dân tại khu vực của bạn hiện chưa thể chuyển tiền từ ngân hàng vào Money Account.",
+        "description": "Bank transfers to MetaMask Money aren’t available yet for residents of your region.",
         "primary": "Hoàn tất",
         "secondary": "Liên hệ bộ phận hỗ trợ"
       }
@@ -1293,7 +1301,7 @@
     "choose_currency": {
       "title": "Chọn loại tiền tệ",
       "description": "Chọn loại tiền tệ mà ngân hàng của bạn sẽ gửi. Chúng tôi sẽ hiển thị thông tin tài khoản để bạn chuyển tiền.",
-      "footnote": "Toàn bộ số tiền sẽ được chuyển đổi thành mUSD khi được chuyển vào Money Account của bạn.",
+      "footnote": "All funds are converted to mUSD when they arrive in MetaMask Money.",
       "row_label": "{{name}}, {{code}}",
       "currencies": {
         "brl": "Real Brazil",
@@ -1303,7 +1311,7 @@
     },
     "vba_details": {
       "title": "Nạp tiền bằng Pix",
-      "description": "Nạp tiền trực tiếp từ ngân hàng của bạn. Tiền thường được chuyển vào Money Account của bạn trong vòng vài phút.",
+      "description": "Add funds directly from your bank. Funds usually land in MetaMask Money within minutes.",
       "provider_disclosure": "Các dịch vụ tài sản ảo tại Brazil được cung cấp bởi một nhà cung cấp bên thứ ba chịu sự quản lý của cơ quan chức năng.",
       "risk_disclosure": "Việc mua hoặc bán tài sản tiền mã hóa có thể tiềm ẩn rủi ro. Sau khi được phát lên chuỗi khối, giao dịch chuyển tài sản tiền mã hóa sẽ không thể đảo ngược.",
       "provider_disclosure_link": "Tìm hiểu thêm",
@@ -1390,7 +1398,8 @@
       "title": "Enter Kalshi's verification code",
       "description": "Check your email for a 6-digit code from Kalshi. We sent it to {{email}}.",
       "use_kalshi_email": "Use a different email",
-      "email_unavailable": "We couldn’t find the email this code was sent to. Try again."
+      "email_unavailable": "We couldn’t find the email this code was sent to. Try again.",
+      "metamask_code_entered": "That’s your MetaMask code. Enter the code from Kalshi instead."
     },
     "kalshi_email_entry": {
       "title": "Already have a Kalshi account?",
@@ -1401,19 +1410,54 @@
     },
     "kalshi_phone_entry": {
       "title": "Verify your phone number",
-      "description": "Kalshi will text a 6-digit code to this number.",
+      "description": "Kalshi will text a 6-digit code to this number. US numbers only.",
       "send_code": "Gửi mã"
     },
     "kalshi_phone_code": {
       "title": "Enter Kalshi's verification code",
       "description": "Check your messages for a 6-digit code from Kalshi. We sent it to {{phoneNumber}}."
     },
+    "kalshi_vendor_mfa_send": {
+      "title": "Link your Kalshi account",
+      "description": "This email already has a Kalshi account. Kalshi will send a 6-digit code to the sign-in method on that account.",
+      "send_code": "Send code"
+    },
+    "kalshi_vendor_mfa_code": {
+      "description_sms": "Check your messages for a 6-digit code from Kalshi. We sent it to your phone number ending in {{lastFour}}.",
+      "description_email": "Check your email for a 6-digit code from Kalshi. We sent it to {{email}}.",
+      "description_authenticator_app": "Open your authenticator app and enter the 6-digit code for Kalshi.",
+      "description_no_hint": "Check for a 6-digit code from Kalshi. We sent it to the sign-in method on your Kalshi account.",
+      "authenticator_app_code_incorrect": "That code is wrong or has expired. Check your authenticator app and try again."
+    },
+    "kalshi_vendor_mfa_unsupported": {
+      "title": "This sign-in method isn’t supported yet",
+      "other": "This Kalshi account uses a sign-in method MetaMask doesn’t support yet. In Kalshi, switch your sign-in to text, email, or an authenticator app, then come back to link your account."
+    },
+    "kalshi_continue_on_kalshi": {
+      "title": "Finish setting up on Kalshi",
+      "description": "Your Kalshi account isn’t fully set up yet. Finish signing up and verifying your identity on Kalshi, then come back to link it to MetaMask.",
+      "button": "Continue on Kalshi"
+    },
+    "kalshi_vendor_mfa_stop": {
+      "title": "Can’t link this Kalshi account"
+    },
+    "kalshi_link_restart": {
+      "title": "Start linking again",
+      "start_again": "Start again"
+    },
     "kalshi_code_not_sent": {
       "title": "Couldn't send your code",
       "email": "Kalshi couldn't send a code to your email right now. Try again in a few minutes.",
       "phone": "Kalshi couldn't send a code to your phone right now. Try again in a few minutes.",
+      "vendor_mfa": "Kalshi couldn't send your code right now. Try again in a few minutes.",
       "cancel": "Hủy",
       "try_again": "Thử lại"
+    },
+    "kalshi_session_start_failed": {
+      "title": "Couldn't start verification",
+      "description": "We couldn't start your Kalshi verification session right now. Try again in a few minutes.",
+      "cancel": "Cancel",
+      "try_again": "Try again"
     },
     "kyc_email": {
       "error_title": "Không thể bắt đầu xác minh",
@@ -1460,8 +1504,8 @@
       "check_again": "Kiểm tra lại",
       "try_again": "Thử lại",
       "generic_error": "Đã xảy ra sự cố.",
-      "error_title": "Không thể hoàn tất thiết lập",
-      "error_body": "Đã xảy ra lỗi ở bước này. Vui lòng thử lại sau giây lát.",
+      "error_title": "Something went wrong",
+      "error_body": "Try again in a moment",
       "continue": "Tiếp tục",
       "confirm_with_metamask": "Xác nhận với MetaMask",
       "confirm_body": "MetaMask xác nhận chính bạn đang thực hiện thao tác này. Sau đó, bạn chọn địa chỉ email cho Kalshi.",
@@ -1478,18 +1522,56 @@
       "send_code": "Gửi mã",
       "verify_phone": "Xác minh số điện thoại",
       "use_another_number": "Sử dụng số điện thoại khác",
-      "sumsub_retry_title": "Xác minh danh tính để tiếp tục giao dịch",
-      "sumsub_retry_body": "Kalshi cần xác nhận danh tính của bạn trước khi bạn có thể tiếp tục. Quá trình này mất vài phút.",
       "not_now": "Không phải bây giờ",
+      "status_screen": {
+        "titles": {
+          "one_more_step": "One more step to verify",
+          "check_details": "Check your details",
+          "generic": "Let’s finish verifying",
+          "list": "Let’s fix a few things",
+          "step_up": "Kalshi needs to confirm it’s still you",
+          "rejected": "We can’t verify your identity"
+        },
+        "bodies": {
+          "identity": "Take a photo of your ID and a selfie to finish verifying.",
+          "identity_again": "Retake the photo of your ID and your selfie to finish verifying.",
+          "selfie": "Take a quick selfie to finish verifying.",
+          "selfie_again": "Take your selfie again to finish verifying.",
+          "details_address": "Check your home address and enter it again. PO boxes aren’t accepted.",
+          "details_ssn": "Check your Social Security number and enter it again.",
+          "details_name": "Check your legal name and enter it again.",
+          "details_date_of_birth": "Check your date of birth and enter it again.",
+          "details_multiple": "Check these details and enter them again.",
+          "generic": "We need you to redo part of the check.",
+          "list": "Kalshi needs these before you can finish verifying.",
+          "rejected": "You can’t use this feature right now."
+        },
+        "items": {
+          "identity": "ID and selfie",
+          "selfie": "Selfie",
+          "address": "Home address",
+          "ssn": "Social Security number",
+          "name": "Legal name",
+          "date_of_birth": "Date of birth"
+        },
+        "actions": {
+          "got_it": "Got it"
+        }
+      },
       "errors": {
-        "otp_incorrect": "That code isn’t correct. Check it and try again.",
+        "otp_incorrect": "That code is wrong or has expired. Check it, or tap Resend code to get a new one.",
         "otp_expired": "That code has expired. Tap Resend code to get a new one.",
         "phone_invalid": "That phone number isn’t valid. Check the number and try again.",
         "signed_request_rejected": "Kalshi không thể xác nhận yêu cầu này. Vui lòng thử lại.",
         "signed_request_sub_mismatch": "Thông tin đăng nhập Kalshi này không khớp với tài khoản MetaMask của bạn. Hãy đăng xuất khỏi MetaMask, đăng nhập lại và thử lại.",
         "signed_request_email_mismatch": "Kalshi phải được liên kết với địa chỉ email mà bạn đã xác nhận với MetaMask. Hãy nhập địa chỉ đó rồi thử lại.",
         "signed_request_a2t_invalid": "MetaMask không thể xác thực lần đăng nhập của bạn vào Kalshi. Vui lòng thử lại.",
-        "account_exists": "Số điện thoại này đã được sử dụng cho một tài khoản Kalshi. Tính năng liên kết tài khoản hiện có chưa được hỗ trợ.",
+        "account_exists": "This phone number belongs to another Kalshi account. Use a different number, or start again with that account’s email.",
+        "rate_limited": "Kalshi needs a moment before it sends another code. Try again in 30 seconds.",
+        "vendor_account_blocked": "Kalshi can’t link this account. Contact Kalshi support to continue.",
+        "vendor_account_conflict": "This Kalshi account changed while you were linking it. Start again to link it.",
+        "vendor_user_id_bound_to_other_user": "This Kalshi account is already being linked from another MetaMask sign-up of yours. Finish linking it there.",
+        "vendor_refused": "Kalshi didn’t accept this request, and trying again won’t change that. Contact Kalshi support to continue.",
         "relay_unavailable": "Dịch vụ xác minh hiện không khả dụng. Vui lòng thử lại sau giây lát.",
         "not_found": "Kalshi không tìm thấy thông tin đăng ký này. Vui lòng thử lại và liên hệ bộ phận hỗ trợ nếu sự cố vẫn tiếp diễn. (not_found)",
         "unknown_code": "MetaMask không thể gửi yêu cầu này đến Kalshi. Vui lòng thử lại. ({{code}})"
@@ -1569,8 +1651,22 @@
       "success_description": "We’ll review it again and email you at {{email}} with what we decide.",
       "done": "Hoàn tất"
     },
+    "post_page": {
+      "more_from": "More from {{author}}",
+      "view_profile": "View profile",
+      "view_author": "View {{author}}’s profile",
+      "copy_trade": "Copy trade · {{token}}",
+      "unavailable": "This post is no longer available",
+      "go_to_feed": "Go to Social feed",
+      "load_error": "We couldn’t load this post.",
+      "offline": "You’re offline. Reconnect to load this post.",
+      "retry": "Try again"
+    },
     "entry_options": {
       "title": "Tùy chọn",
+      "share_post": "Share post",
+      "copy_link": "Copy link",
+      "link_copied": "Link copied",
       "report": "Báo cáo",
       "hide_post": "Ẩn bài đăng",
       "block_user": "Chặn người dùng",
@@ -1734,6 +1830,14 @@
       },
       "no_data": "Không có dữ liệu",
       "add_reaction": "Thêm biểu cảm",
+      "copies_info": {
+        "title": "Times copied",
+        "accessibility_label": {
+          "one": "{{count}} time copied",
+          "other": "{{count}} times copied"
+        },
+        "description": "This number shows how many times the trade shown here was copied."
+      },
       "position_card": {
         "copy_trade": "Sao chép giao dịch",
         "leverage": "Đòn bẩy",
@@ -1758,6 +1862,7 @@
       "see_more": "Xem thêm",
       "see_less": "Thu gọn",
       "translating": "Đang dịch...",
+      "translated": "Translated",
       "translated_to_english": "Đã dịch sang tiếng Anh",
       "failed": "Không thể dịch.",
       "try_again": "Thử lại"
@@ -1795,6 +1900,7 @@
       "retry": "Thử lại",
       "posting": "Đang đăng bài...",
       "post_failed": "Không thể tạo bài đăng. Hãy thử lại.",
+      "post_failed_position_closed_cutoff": "Positions closed more than 3 hours ago can't be posted.",
       "toast_add_position": "Thêm một vị thế để đăng bài",
       "toast_add_words": "Thêm vài từ để đăng bài",
       "linked_account_missing": "Tài khoản mạng xã hội đã liên kết của bạn không có trong ví này.",
@@ -1925,7 +2031,10 @@
       "profile_description": "Xem các giao dịch của {{trader}} trên MetaMask",
       "position_title": "Giao dịch {{asset}} của {{trader}}",
       "position_description": "{{trader}} đang giao dịch {{asset}}",
-      "position_title_no_asset": "Giao dịch của {{trader}}"
+      "position_title_no_asset": "Giao dịch của {{trader}}",
+      "post_title_by_trader": "{{trader}}’s post on MetaMask",
+      "post_title": "Post on MetaMask",
+      "post_description": "View the post on MetaMask."
     },
     "popular_traders": "Nhà giao dịch nổi bật",
     "profiles_to_follow": {
@@ -2353,6 +2462,23 @@
   "perps": {
     "basic_functionality_disabled_title": "Hợp đồng vĩnh cửu không khả dụng",
     "title": "Vĩnh cửu",
+    "settings": {
+      "title": "Cài đặt",
+      "save": "Save",
+      "preferences": "Preferences",
+      "default_exchange": "Default exchange",
+      "default_exchange_description": "Set a default exchange for all orders. You can change it anytime in settings.",
+      "select_default_exchange": "Select default exchange",
+      "markets": "Markets",
+      "fee": "Fee",
+      "maker_taker": "{{maker}} maker / {{taker}} taker",
+      "max_leverage": "Max leverage",
+      "open_interest": "Open interest",
+      "volume_24h": "24h volume",
+      "your_default": "Your default",
+      "not_now": "Not now",
+      "not_now_default_hint": "‘Not now’ will default to Hyperliquid"
+    },
     "recovery": {
       "review_expired": "Your position review needs refreshing. Go back and review your positions and orders before trying again."
     },
@@ -2439,6 +2565,10 @@
       "description": "Bảo vệ số tiền ký quỹ của bạn, chốt lời",
       "set_button": "Đặt",
       "edit_button": "Chỉnh sửa"
+    },
+    "other_exchange_position": {
+      "message": "You have an open {{symbol}} position on {{exchange}}.",
+      "view": "View position"
     },
     "stop_loss_prompt": {
       "near_liquidation_title": "Bạn chỉ còn cách {{distance}}% nữa là bị thanh lý",
@@ -2547,6 +2677,7 @@
       "review": "Xem lại lệnh rút tiền",
       "withdraw": "Rút tiền",
       "withdraw_usdc": "Rút USDC",
+      "route_unavailable": "Withdrawals aren't available on this exchange. Select another exchange to continue.",
       "minimum_amount_error": "Số tiền rút tối thiểu là ${{amount}}",
       "amount_too_low": "Số tiền phải lớn hơn ${{minAmount}} để đủ trả phí",
       "confirm": "Xác nhận rút tiền",
@@ -2661,13 +2792,7 @@
         "duration_range": "Thời gian chạy phải từ {{minDurationMinutes}} phút đến {{maxDurationHours}} giờ.",
         "summary_runtime": "Thời gian chạy",
         "summary_size_per_suborder": "Kích thước mỗi lệnh con",
-        "runtime_info": "Giới thiệu về thời gian chạy TWAP",
-        "duration_day": "1 ngày",
-        "duration_days": "{{count}} ngày",
-        "duration_hour": "1 giờ",
-        "duration_hours": "{{count}} giờ",
-        "duration_minute": "1 phút",
-        "duration_minutes": "{{count}} phút"
+        "runtime_info": "Giới thiệu về thời gian chạy TWAP"
       }
     },
     "pro_positions_panel": {
@@ -2878,7 +3003,6 @@
       "margin": "Ký quỹ",
       "take_profit": "Chốt lời",
       "stop_loss": "Cắt lỗ",
-      "tp_sl": "Tự động đóng",
       "tp": "Chốt lời",
       "sl": "Cắt lỗ",
       "long_label": "Mua khống",
@@ -2980,6 +3104,8 @@
         "backgrounded_notification": "Lệnh bám giá của bạn hiện đang chờ khớp dưới dạng lệnh giới hạn tại mức giá bám giá gần nhất.",
         "backgrounded_notification_multiple": "{{count}} lệnh bám giá hiện đang chờ khớp dưới dạng lệnh giới hạn tại các mức giá bám giá gần nhất.",
         "max_distance_reached_title": "Đã đạt khoảng cách bám giá tối đa",
+        "max_distance_canceled_notification": "Your {{symbol}} Chase order reached its max distance. No limit order is open.",
+        "waiting": "Waiting for the first Chase order",
         "max_distance_reached_notification": "Lệnh bám giá {{symbol}} của bạn đã đạt khoảng cách tối đa và hiện đang chờ khớp dưới dạng lệnh giới hạn.",
         "tab": "Bám giá",
         "tab_with_count": "Bám giá ({{count}})",
@@ -3002,6 +3128,9 @@
         "status": {
           "termination_pending": "Đang chờ chấm dứt",
           "canceled": "Đã hủy",
+          "canceled_backgrounded": "Canceled when the app left the foreground",
+          "canceled_duration_reached": "Canceled at the time limit",
+          "canceled_max_distance_reached": "Canceled at max distance",
           "backgrounded": "Đang chờ khớp sau khi ứng dụng chạy nền",
           "max_distance_reached": "Đã đạt khoảng cách tối đa · đang chờ khớp",
           "duration_reached": "Đã đạt thời lượng · đang chờ khớp",
@@ -3195,21 +3324,13 @@
     "adjust_margin": {
       "title": "Điều chỉnh ký quỹ",
       "edit_title": "Chỉnh sửa ký quỹ",
-      "add_margin": "Nạp tiền ký quỹ",
       "add_margin_sheet": "Nạp ký quỹ",
       "add_toggle": "Thêm",
-      "add_margin_description": "Tăng mức ký quỹ để giảm rủi ro thanh lý",
-      "reduce_margin": "Rút tiền ký quỹ",
       "remove_margin_sheet": "Rút ký quỹ",
       "remove_toggle": "Xóa",
-      "reduce_margin_description": "Rút phần ký quỹ dư thừa khỏi vị thế",
-      "add_title": "Nạp tiền ký quỹ",
-      "remove_title": "Rút tiền ký quỹ",
       "amount_accessibility_label": "Số tiền ký quỹ",
       "slider_accessibility_label": "Tỷ lệ ký quỹ",
       "margin_in_position": "Ký quỹ trong vị thế",
-      "margin_available_to_add": "Ký quỹ có sẵn để nạp",
-      "margin_available_to_remove": "Ký quỹ có sẵn để rút",
       "available_to_add": "Khả dụng để nạp",
       "available_to_remove": "Khả dụng để rút",
       "position_data_unavailable": "Dữ liệu vị thế không khả dụng. Vui lòng thử lại.",
@@ -3232,12 +3353,8 @@
       "take_profit_short": "Chốt lời",
       "stop_loss_long": "Cắt lỗ",
       "stop_loss_short": "Cắt lỗ",
-      "trigger_price_placeholder": "Giá kích hoạt",
       "profit_percent_placeholder": "Lợi nhuận",
       "loss_percent_placeholder": "Thua lỗ",
-      "profit_roe_placeholder": "% Lợi nhuận",
-      "loss_roe_placeholder": "% Thua lỗ",
-      "gain_roe_placeholder": "% Lợi nhuận",
       "toggle_take_profit_sign": "Chuyển đổi dấu lợi nhuận chốt lời",
       "toggle_stop_loss_sign": "Chuyển đổi dấu lợi nhuận cắt lỗ",
       "usd_label": "$",
@@ -3251,8 +3368,6 @@
       "above": "cao hơn",
       "below": "thấp hơn",
       "done": "Hoàn tất",
-      "cancel": "Hủy",
-      "set": "Đặt",
       "clear": "Xóa",
       "expected_profit": "Lợi nhuận dự kiến: {{amount}}",
       "expected_loss": "Thua lỗ dự kiến: {{amount}}"
@@ -3288,8 +3403,10 @@
       "invalidAddressFormat": "Định dạng địa chỉ không hợp lệ: {{address}}",
       "depositValidation": {
         "assetIdRequired": "AssetId là bắt buộc để xác thực nạp tiền",
+        "amountInvalid": "Enter a valid deposit amount of at least 1 USDC",
         "amountRequired": "Số tiền là bắt buộc và phải lớn hơn 0",
-        "amountPositive": "Số tiền phải là số dương"
+        "amountPositive": "Số tiền phải là số dương",
+        "invalidConfirmation": "Start a new deposit to continue."
       },
       "withdrawValidation": {
         "missingParams": "Thiếu tham số bắt buộc để rút tiền",
@@ -3337,6 +3454,7 @@
         "chaseIntervalInvalid": "Khoảng thời gian bám giá không hợp lệ",
         "chaseDurationInvalid": "Thời lượng bám giá không hợp lệ",
         "chaseLimitReached": "Đã có quá nhiều lệnh bám giá đang chạy",
+        "chaseStoppedCheckOpenOrders": "Chase order stopped. Check whether the last order is still open.",
         "chaseAbandoned": "Lệnh bám giá đã bị hủy do mất kết nối",
         "chaseTouchUnavailable": "Không có giá thị trường để đặt lệnh bám giá này",
         "chaseMaxDistanceInvalid": "Khoảng cách bám giá tối đa nằm ngoài phạm vi cho phép",
@@ -3347,6 +3465,7 @@
       },
       "networkToggleFailed": "Không thể chuyển đổi mạng: {{error}}",
       "accountBalanceFailed": "Không thể tải số dư tài khoản: {{error}}",
+      "tpslProtectionLost": "We couldn't confirm that your previous take profit or stop loss was restored. Check your open orders.",
       "positionsFailed": "Không thể tải vị thế",
       "accountStateFailed": "Không thể tải trạng thái tài khoản",
       "marketsFailed": "Không thể tải thị trường",
@@ -3372,6 +3491,14 @@
       "batchIncomplete": "Không thể cập nhật một số lệnh hoặc vị thế. Hãy thử lại.",
       "batchSubmissionUnconfirmed": "Some orders or positions were sent but not confirmed yet. Check your orders and positions before trying again.",
       "strategyCancelUnsupported": "Some orders can't be cancelled together. Cancel them one at a time.",
+      "historyInvalidRequest": "Check the selected account and time range for this activity.",
+      "historyTruncated": "Only part of your funding history is available. Select a shorter time range.",
+      "historyFailed": "We couldn't load your activity history. Try again.",
+      "historyUnsupported": "Activity history isn't available for this account.",
+      "accountTierCapReached": "This account has reached its tier's trading limit. Existing positions can still be closed or reduced.",
+      "integratorApprovalRequired": "Approve MetaMask's trading fee on Lighter before placing this order, then try again.",
+      "integratorApprovalSlotsFull": "Your Lighter account has reached its limit of approved integrators. Revoke an unused approval in Lighter before trying again.",
+      "integratorFeeRejected": "The trading fee on this order was rejected. Refresh your account and try again.",
       "ordersFailed": "Không thể tải lệnh của bạn. Hãy thử lại.",
       "ordersStreamPaused": "Your orders will appear once trading is set up.",
       "orderNoLongerOpen": "Lệnh này đã đóng. Có thể lệnh đã được khớp hoặc bị hủy.",
@@ -3752,7 +3879,6 @@
       "positions": "Vị thế của bạn",
       "orders": "Lệnh của bạn",
       "orders_load_error": "Couldn’t connect to your trading account. Try again to load your orders.",
-      "activity_load_error": "Couldn't load your trading activity. Try again.",
       "perps": "Vĩnh cửu",
       "all": "Tất cả",
       "crypto": "Khám phá tiền mã hóa",
@@ -3795,9 +3921,6 @@
       "title": "Tìm hiểu về Hợp đồng vĩnh cửu",
       "description": "Khám phá cách giao dịch hợp đồng vĩnh cửu hoạt động và cách bắt đầu",
       "cta": "Tìm hiểu thêm"
-    },
-    "settings": {
-      "title": "Cài đặt"
     },
     "support": {
       "title": "Liên hệ bộ phận hỗ trợ",
@@ -3937,8 +4060,6 @@
     },
     "exchange_filter": {
       "title": "Lọc theo sàn giao dịch",
-      "tagline_lighter": "Phí thấp hơn, đòn bẩy cao hơn",
-      "tagline_hyperliquid": "Khối lượng giao dịch cao hơn, độ trượt giá thấp hơn",
       "trigger": "{{count}} sàn giao dịch",
       "trigger_plural": "{{count}} sàn giao dịch"
     },
@@ -4035,7 +4156,10 @@
         "title_failed": "Các bước (đã hoàn thành {{completed}}, thất bại {{failed}})",
         "approve_funds": "Phê duyệt khoản tiền",
         "bridge_funds": "Cầu nối khoản tiền",
+        "initiate_deposit": "Initiate deposit",
         "receive_usdc": "Nhận USDC trên Arbitrum",
+        "receive_usdc_generic": "Receive USDC",
+        "receive_usdc_on_network": "Receive USDC on {{network}}",
         "add_funds": "Nạp tiền",
         "initiate_withdrawal": "Khởi tạo rút tiền",
         "process_withdrawal": "Xử lý rút tiền",
@@ -4054,7 +4178,7 @@
         "no_transactions": "Chưa có giao dịch {{type}} nào. Lịch sử giao dịch của bạn sẽ hiển thị tại đây"
       }
     },
-    "risk_disclaimer": "Hợp đồng vĩnh cửu tiềm ẩn rất nhiều rủi ro và bạn có thể đột ngột mất toàn bộ khoản đầu tư của mình mà không được báo trước. Bạn tự chịu hoàn toàn cho rủi ro khi giao dịch. Biểu đồ giá được cung cấp bởi",
+    "risk_disclaimer": "Perpetual contracts are very risky, and you could suddenly and without notice lose your entire investment. You trade entirely at your own risk. Price chart powered by",
     "order_book": {
       "title": "Sổ lệnh",
       "bids": "Lệnh mua",
@@ -4133,8 +4257,6 @@
     },
     "points": "Điểm",
     "estimated_points": "Điểm ước tính",
-    "points_error": "Chúng tôi không thể tải điểm ngay bây giờ",
-    "points_error_content": "Đừng lo, bạn vẫn đang tích lũy điểm. Điểm sẽ sớm hiển thị trong tài khoản hoặc bạn có thể kiểm tra sau trong tab Phần thưởng.",
     "tp_on_chart": "Chốt lời trên Biểu đồ",
     "sl_on_chart": "Cắt lỗ trên Biểu đồ",
     "pnl_hero_card": {
@@ -4178,6 +4300,7 @@
       "label": "Giao dịch trên",
       "subtitle": "Chọn sàn giao dịch cho lệnh này. Để chọn sàn mặc định cho tất cả các lệnh, hãy vào phần Cài đặt.",
       "accessibility_label": "Giao dịch trên {{venue}}",
+      "at_dex": "at {{dex}}",
       "max_leverage": "tối đa",
       "default_tag": "Mặc định"
     }
@@ -4217,8 +4340,8 @@
     "wallet_activation": {
       "card": {
         "title": "Set up withdrawals",
-        "description": "Add a wallet to receive your Kalshi payouts.",
-        "action": "Thiết lập"
+        "description": "Your account is now verified. Select your withdrawal wallet to complete setup and start trading.",
+        "action": "Select"
       },
       "sheet": {
         "title": "Withdrawal wallet",
@@ -4252,20 +4375,32 @@
       "description": "Không thể tải số dư khả dụng của bạn.",
       "retry": "Thử lại"
     },
+    "account_status_unavailable": {
+      "description": "We couldn't check your account status.",
+      "retry": "Check account status"
+    },
     "unavailable_in_region": "Không khả dụng tại khu vực của bạn",
     "venue_unavailable": {
       "title": "Không khả dụng tại khu vực của bạn",
       "description": "{{venue}} isn't available in your region. You can still cash out your positions and withdraw your funds.",
+      "description_switch": "Predictions on {{venue}} aren't available in your region due to legal restrictions. You may be able to trade on {{alternative}} instead.",
       "description_category": "{{category}} markets on {{venue}} aren't available in your region. You can still cash out your positions and withdraw your funds.",
-      "button": "Đã hiểu"
+      "terms_link": "See {{venue}} terms",
+      "button": "Đã hiểu",
+      "switch_button": "Switch to {{alternative}}"
     },
     "home_title": "Dự đoán",
     "venue_selector": {
       "button_label": "Chọn thị trường dự đoán",
-      "title": "Thị trường dự đoán",
+      "title": "Choose where to trade",
+      "subtitle": "Each has its own balance and positions.",
       "venues": {
         "polymarket": "Polymarket",
         "kalshi": "Kalshi"
+      },
+      "venue_descriptions": {
+        "polymarket": "Trade in USDC. Not available in all regions.",
+        "kalshi": "Regulated in the US. Trade in USD after you verify your identity."
       }
     },
     "home_sections": {
@@ -4277,6 +4412,8 @@
       "trending": "Xu hướng",
       "football": "Bóng bầu dục",
       "basketball": "Bóng rổ",
+      "soccer": "Soccer",
+      "tennis": "Tennis",
       "finance": "Tài chính",
       "politics": "Chính trị",
       "culture": "Văn hóa",
@@ -4325,6 +4462,7 @@
       "open_section": "Xem {{title}}"
     },
     "get_started_banner": {
+      "loading_accessibility_label": "Checking your verification status",
       "get_started": {
         "title": "Bắt đầu chỉ với vài bước",
         "description": "Xác minh danh tính và đăng nhập bằng Kalshi để giao dịch trên thị trường dự đoán.",
@@ -4335,19 +4473,43 @@
         "description": "Hãy tiếp tục từ bước bạn đã dừng. Kalshi vẫn cần bạn cung cấp thêm một số thông tin.",
         "action": "Tiếp tục"
       },
-      "step_up": {
-        "title": "Xác minh danh tính để tiếp tục giao dịch",
-        "description": "Kalshi cần xác nhận danh tính của bạn trước khi bạn có thể tiếp tục. Quá trình này mất vài phút.",
-        "action": "Tiếp tục"
+      "retry_step_up": {
+        "title": "Kalshi needs to confirm it’s still you",
+        "description": "Confirm your identity to keep trading. It takes a few minutes.",
+        "action": "Continue"
+      },
+      "retry_identity": {
+        "title": "One more step to verify",
+        "description": "Take a photo of your ID and a selfie to finish verifying.",
+        "action": "Continue"
+      },
+      "retry_selfie": {
+        "title": "One more step to verify",
+        "description": "Take a quick selfie to finish verifying.",
+        "action": "Continue"
+      },
+      "retry_details": {
+        "title": "Check your details",
+        "description": "Kalshi couldn’t verify some of your details. Check them and enter them again.",
+        "action": "Continue"
+      },
+      "retry_generic": {
+        "title": "Let’s finish verifying",
+        "description": "We need you to redo part of the check.",
+        "action": "Continue"
+      },
+      "retry_list": {
+        "title": "Let’s fix a few things",
+        "description": "Kalshi needs a few things before you can finish verifying.",
+        "action": "Continue"
       },
       "verifying": {
         "title": "Đang xác minh danh tính của bạn",
         "description": "Chúng tôi đang xem xét thông tin của bạn. Chúng tôi sẽ thông báo khi quá trình kiểm tra hoàn tất."
       },
       "cant_verify": {
-        "title": "Chúng tôi không thể xác minh danh tính của bạn",
-        "description": "Bạn hiện chưa thể sử dụng các thị trường dự đoán.",
-        "action": "Tìm hiểu thêm"
+        "title": "Kalshi couldn’t verify your identity",
+        "description": "You can’t trade prediction markets right now. Contact Kalshi support for help."
       },
       "verified": {
         "title": "Đã xác minh danh tính",
@@ -4416,7 +4578,6 @@
       "view_all_markets": "Xem tất cả {{count}} thị trường",
       "standard_outcome_accessibility_label": "{{title}}, {{outcome}} {{price}}",
       "card_closes": "Đóng vào {{date}}",
-      "card_volume": "${{volume}}",
       "market_layout": {
         "markets": "Thị trường",
         "moneyline": "Kèo thắng",
@@ -4428,13 +4589,35 @@
         "rushing_yards": "Số yard chạy bóng",
         "receiving_yards": "Số yard nhận bóng",
         "passing_yards": "Số yard chuyền bóng",
-        "full_game": "Cả trận",
-        "first_half": "Nửa đầu trận",
-        "second_half": "Nửa sau trận",
-        "q1": "Hiệp 1",
-        "q2": "Hiệp 2",
-        "q3": "Hiệp 3",
-        "q4": "Hiệp 4"
+        "full_game": "Full Game",
+        "first_half": "1st Half",
+        "second_half": "2nd Half",
+        "q1": "1st Quarter",
+        "q2": "2nd Quarter",
+        "q3": "3rd Quarter",
+        "q4": "4th Quarter",
+        "match_lines": "Match lines",
+        "sets": "Sets",
+        "games": "Games",
+        "match_winner": "Match winner",
+        "soccer": {
+          "match_result": "Match result",
+          "total_goals": "Total goals",
+          "goal_spread": "Goal spread",
+          "both_teams_to_score": "Both teams to score",
+          "regulation": "Regulation"
+        }
+      },
+      "tennis": {
+        "serving": "serving",
+        "seed_accessibility_label": "seed {{seed}}",
+        "sets_won_accessibility_label": {
+          "one": "{{count}} set won",
+          "other": "{{count}} sets won"
+        },
+        "set_tiebreak_accessibility_label": "{{games}}, tiebreak {{tiebreak}}",
+        "games_accessibility_label": "games per set {{games}}",
+        "points_accessibility_label": "{{points}} in the current game"
       },
       "position": {
         "title": "{{side}} · {{name}}",
@@ -4454,6 +4637,10 @@
       "game_quote_price_unavailable_accessibility_label": "{{team}}, không có giá",
       "card_volume_label": "Khối lượng giao dịch ${{volume}}",
       "game_draw_label": "Hòa",
+      "game_draw_badge": "X",
+      "soccer_period": {
+        "half_time": "Half-time"
+      },
       "game_status": {
         "scheduled": "Đã lên lịch",
         "delayed": "Trễ giờ",
@@ -4542,9 +4729,15 @@
       "proceeds_if_fully_filled": "Số tiền thu được nếu lệnh khớp toàn bộ (đã ký)",
       "partial_fill_proceeds_description": "Số tiền này được tính với giả định toàn bộ hợp đồng đều khớp lệnh. Nếu lệnh chỉ khớp một phần, bạn có thể thu được ít hơn. Nếu không có hợp đồng nào khớp lệnh, bạn sẽ không thu được tiền và không bán được hợp đồng nào.",
       "to_win": "Để trúng thưởng {{amount}}",
+      "sign_in_for_quote": "Sign in to get a quote.",
       "outcome_at_odds": "{{outcome}} tại {{odds}}",
       "pay_with": "Thanh toán bằng",
-      "predictions_balance": "Số dư Dự đoán",
+      "predictions_balance": "Predict balance",
+      "loading_balance": "Loading balance…",
+      "refresh_balance": "Refresh balance",
+      "balance_unavailable_announcement": "Balance unavailable. Try again.",
+      "balance_unavailable": "Balance unavailable",
+      "insufficient_balance": "Not enough balance",
       "odds": "Tỷ lệ cược",
       "contracts_row": "Hợp đồng",
       "fees": "Phí",
@@ -4563,7 +4756,18 @@
       "retry": "Thử lại",
       "cash_out": "Rút tiền",
       "buy": "Mua",
-      "venue_changed": "Thị trường dự đoán của bạn đã thay đổi. Hãy đóng lệnh này để tiếp tục."
+      "venue_changed": "Thị trường dự đoán của bạn đã thay đổi. Hãy đóng lệnh này để tiếp tục.",
+      "opposite_position": {
+        "reduces_other": "This will sell {{sold}} of your {{held}} {{heldSide}} shares. You'll hold {{remaining}} {{heldSide}} shares.",
+        "reduces_held_one": "This will sell {{sold}} of your {{held}} {{heldSide}} share. You'll hold {{remaining}} {{heldSide}} shares.",
+        "reduces_remaining_one": "This will sell {{sold}} of your {{held}} {{heldSide}} shares. You'll hold {{remaining}} {{heldSide}} share.",
+        "closes_other": "This will sell all {{held}} of your {{heldSide}} shares. You won't hold any shares in this market.",
+        "closes_one": "This will sell your {{held}} {{heldSide}} share. You won't hold any shares in this market.",
+        "flips_other": "This will sell your {{held}} {{heldSide}} shares. You'll hold {{remaining}} {{boughtSide}} shares.",
+        "flips_held_one": "This will sell your {{held}} {{heldSide}} share. You'll hold {{remaining}} {{boughtSide}} shares.",
+        "flips_remaining_one": "This will sell your {{held}} {{heldSide}} shares. You'll hold {{remaining}} {{boughtSide}} share.",
+        "flips_both_one": "This will sell your {{held}} {{heldSide}} share. You'll hold {{remaining}} {{boughtSide}} share."
+      }
     },
     "order_receipt": {
       "filled_title": "Đã khớp lệnh",
@@ -4586,8 +4790,11 @@
       "sell_rejected_description": "Nền tảng giao dịch đã từ chối lệnh này. Không có hợp đồng nào được bán và vị thế của bạn không thay đổi.",
       "reconciling_title": "Vẫn đang xác nhận lệnh của bạn",
       "reconciling_description": "Chúng tôi vẫn đang xác nhận điều gì đã xảy ra với lệnh của bạn. Hãy tiếp tục kiểm tra tại đây hoặc xem kết quả trong phần Lịch sử.",
+      "reconciling_sheet_description": "We're still confirming what happened with your order. This can take a few minutes. We'll show the result here.",
       "keep_checking": "Tiếp tục kiểm tra",
       "check_failed": "We couldn't check on your order just now. Tap Keep checking to try again.",
+      "check_unchanged_just_now": "No update yet. Checked just now.",
+      "check_unchanged_minutes": "No update yet. Checked {{count}} min ago.",
       "sell_not_placed_description": "Nothing was sold and your position is untouched. Get a fresh quote to try again.",
       "requote": "Thử lại",
       "needs_review_title": "Chúng tôi không thể xác nhận lệnh này",
@@ -4623,6 +4830,9 @@
       "continue": "Tiếp tục",
       "add_funds": "Nạp tiền",
       "plan_mismatch": "Không thể xác minh yêu cầu nạp tiền này nên chưa có khoản tiền nào được gửi đi. Hãy thử lại.",
+      "signature_unverified": "This deposit couldn't be verified, so nothing was sent.",
+      "verification_unavailable": "We couldn't verify this deposit right now. Nothing was sent. Try again later.",
+      "address_expired": "This deposit offer expired. Select Add funds to get a new offer.",
       "rejected": "Giao dịch chuyển tiền đã bị hủy. Chưa có khoản tiền nào được chuyển đi.",
       "failed": "Đã xảy ra lỗi. Tài khoản của bạn chưa được nạp tiền.",
       "transfer_mismatch": "Giao dịch chuyển tiền không khớp với yêu cầu nạp tiền này. Hãy liên hệ bộ phận hỗ trợ.",
@@ -4640,6 +4850,7 @@
         "continue": "Tiếp tục",
         "cancel": "Hủy nạp tiền",
         "close": "Đã hiểu",
+        "offer_expired": "This deposit offer expired. Nothing was sent.",
         "cancel_failed": "Không thể hủy yêu cầu nạp tiền này. Hãy thử lại."
       },
       "status": {
@@ -4665,7 +4876,9 @@
         "amount_rejected": "This amount wasn't accepted. Try a different amount.",
         "address_pending": "The deposit address isn't ready yet. Try again in a moment.",
         "signing_refused": "This deposit couldn't be authorized. Try again.",
-        "offer_expired": "This deposit is no longer available. Try again."
+        "offer_expired": "This deposit offer is no longer available. Review the amount and select Continue.",
+        "address_expired": "This deposit offer expired. Tap the amount and select Continue for a new offer.",
+        "cancel_failed": "We couldn't cancel the previous deposit. Nothing was sent. Select Continue to retry cancellation."
       }
     },
     "withdraw": {
@@ -5135,9 +5348,11 @@
     "unavailable": {
       "title": "Không khả dụng tại khu vực của bạn",
       "description": "Dự đoán không khả dụng tại khu vực của bạn do hạn chế pháp lý.",
+      "description_with_kalshi": "Predictions on Polymarket aren't available in your region due to legal restrictions. You may be able to trade on Kalshi instead.",
       "link": "Xem điều khoản của Polymarket",
       "webview_title": "Điều khoản của Polymarket",
-      "button": "Tôi đã hiểu"
+      "button": "Tôi đã hiểu",
+      "switch_button": "Switch to Kalshi"
     },
     "market_unavailable": {
       "title": "Thị trường không khả dụng",
@@ -5465,6 +5680,7 @@
     "search_accessibility_label": "Tìm kiếm",
     "homepage_search_placeholder": "Tìm kiếm",
     "rewards_accessibility_label": "Phần thưởng",
+    "rewards_claimable_accessibility_label": "Rewards, available to claim",
     "tokens": "Token",
     "view_all_nfts": "Xem tất cả NFT",
     "view_all_tokens": "Xem tất cả token",
@@ -5915,6 +6131,7 @@
   },
   "collectibles": {
     "title": "Vật phẩm sưu tầm",
+    "history": "History",
     "trade_menu": {
       "description": "Khám phá các gói thẻ và thẻ sưu tầm"
     },
@@ -5960,11 +6177,12 @@
       "total": "Tổng cộng",
       "no_fees": "Không mất phí",
       "open_packs": {
-        "one": "Mở {{count}} gói",
-        "other": "Mở {{count}} gói"
+        "one": "Open {{count}} pack • {{price}}",
+        "other": "Open {{count}} packs • {{price}}"
       },
       "add_funds": "Nạp tiền",
       "add_funds_shortfall": "Nạp thêm {{amount}} để hoàn tất giao dịch mua này.",
+      "insufficient_funds_try_usdc": "Add funds to your Solana USDC balance or choose another token.",
       "insufficient_funds": "Không đủ tiền",
       "switch_to_usdc_solana": "Switch to USDC on Solana to complete this purchase",
       "adding_funds": "Adding funds…",
@@ -5973,6 +6191,13 @@
       "pack_unavailable": "This pack isn't available right now.",
       "age_disclaimer": "Bạn phải từ 18 tuổi trở lên mới có thể mua",
       "auto_buyback_info": "Commons are bought back at {{rate}} of market value as they're revealed.",
+      "purchase_pending": "Your purchase is still processing. Check its status to continue.",
+      "purchase_status_failed": "We couldn't check your purchase status. Try checking again.",
+      "payment_token_unavailable": "This payment token is unavailable. Choose another token to continue.",
+      "payment_asset_rejected": "This purchase can’t use the selected token. Choose another payment method.",
+      "check_purchase_status": "Check purchase status",
+      "partial_purchase": "Payment confirmed for {{purchased}} of {{quantity}} packs. Some packs did not finish opening.",
+      "view_card": "View card",
       "price_details_title": "Chi tiết giá",
       "price_details_cta": "Đã hiểu",
       "price_details_packs": "Gói thẻ",
@@ -5982,11 +6207,38 @@
       "price_details_bridge_fee_free": "Miễn phí"
     },
     "pack_detail": {
-      "stats": "Pack stats",
+      "odds_by_rarity": "Odds by rarity",
       "buyback_rate": "Buyback rate",
       "avg_card_value": "Avg. card value",
       "top_card": "Top card",
-      "info_provided_by": "All information provided by"
+      "info_provided_by": "All information provided by",
+      "load_error": "Couldn't load this pack. Try again later.",
+      "in_this_pack": "In this pack",
+      "cards_error": "Couldn't load the cards in this pack.",
+      "cards_more_error": "Couldn't load more cards.",
+      "cards_empty": "No cards in this pack right now.",
+      "retry": "Try again",
+      "buyback_rate_info": "Sell any card back for {{rate}} of its market value. This is what you get back, not your odds.",
+      "packs_opened_since_epic": {
+        "one": "{{count}} pack opened since last Epic",
+        "other": "{{count}} packs opened since last Epic"
+      },
+      "epic_hunt": "Epic hunt",
+      "epic_hunt_since": "packs opened since last Epic",
+      "epic_hunt_average": "Avg. {{count}}",
+      "epic_hunt_chart_title": {
+        "one": "Packs between the last Epic",
+        "other": "Packs between the last {{count}} Epics"
+      },
+      "epic_hunt_chart_summary": "{{current}} packs opened since last Epic, average {{average}}",
+      "epic_hunt_chart_start": {
+        "one": "{{count}} Epic ago",
+        "other": "{{count}} Epics ago"
+      },
+      "epic_hunt_chart_now": "Now",
+      "epic_hunt_shortest": "Shortest",
+      "epic_hunt_longest": "Longest",
+      "epic_hunt_last": "Last Epic"
     },
     "revealed_card": {
       "unnamed": "Collectible card",
@@ -6002,11 +6254,38 @@
         "epic": "Epic"
       },
       "keep_card": "Keep card",
-      "confirm_buyback": "Confirm buyback · {{amount}}",
+      "confirm_buyback": "Accept buyback · {{amount}}",
       "buyback_unavailable": "Buyback is not available for this card.",
       "load_error": "We couldn't load your card. Try again.",
       "card_safe": "Your card is safe in your collection.",
       "retry": "Thử lại"
+    },
+    "card_details": {
+      "more_actions": "More actions",
+      "details": "Card details",
+      "set": "Set",
+      "grading": "Grading",
+      "grading_company": "Grading company",
+      "grading_id": "Grading ID",
+      "token_details": "Token details",
+      "token_id": "Token ID",
+      "token_standard": "Token standard",
+      "copy_token_id": "Copy token ID",
+      "owner": "Owner",
+      "copy_owner": "Copy owner address",
+      "open_pack": "Open pack",
+      "copied": "Copied",
+      "hours_left": "{{count}}h left to accept buyback",
+      "minutes_left": "{{count}}m left to accept buyback",
+      "replay_reveal": "Replay reveal",
+      "transfer": "Transfer",
+      "options": "Options",
+      "transfer_description": "Send item to a Solana address",
+      "redeem": "Redeem",
+      "redeem_description": "Get physical item shipped to you",
+      "marketplace": "Marketplace",
+      "marketplace_description": "List your item on secondary marketplace",
+      "replay_reveal_description": "Doesn't change your item or its value"
     },
     "sold_card": {
       "sold": "Sold",
@@ -6023,13 +6302,33 @@
       },
       "all_prices": "Tất cả mức giá",
       "lowest_price": "Giá thấp nhất",
+      "highest_price": "Highest price",
+      "most_popular": "Most popular",
+      "epic_hunt": "Highest probability",
       "filter_sort": "{{filter}} · {{sort}}",
-      "filter": "Lọc gói thẻ",
-      "sort": "Sắp xếp gói thẻ",
+      "filter_sort_with_price": "{{countLabel}} · {{sort}} · {{priceRange}}",
+      "price_summary": {
+        "under": "Under ${{lower}}",
+        "over": "Over ${{upper}}"
+      },
       "open_price": "Mở · {{price}}",
       "open_pack_price": "Mở {{name}}, {{price}}",
       "tile_label": "{{name}}, {{opens}}",
-      "empty": "Hiện không có gói thẻ nào"
+      "empty": "Hiện không có gói thẻ nào",
+      "no_results": "No packs match your search or filters",
+      "error": "Couldn't load packs"
+    },
+    "filter_and_sort": {
+      "title": "Filter and sort",
+      "price": "Price",
+      "sort_by": "Sort by",
+      "price_range": {
+        "under": "<${{lower}}",
+        "between": "${{lower}}-${{upper}}",
+        "over": ">${{upper}}"
+      },
+      "clear": "Clear",
+      "apply": "Apply"
     },
     "carousel": {
       "powered_by": "Được cung cấp bởi",
@@ -6037,13 +6336,10 @@
     },
     "epic_hunt": {
       "info": "Giới thiệu về Epic Hunt",
-      "pulls_line": {
-        "one": "Epic {{odds}} · {{formattedCount}} lượt mở kể từ lần nhận thẻ Epic gần nhất",
-        "other": "Epic {{odds}} · {{formattedCount}} lượt mở kể từ lần nhận thẻ Epic gần nhất"
-      },
+      "chance_line": "{{odds}} chance at an Epic",
       "gauge_label": "{{value}} lượt mở so với số lượt mở trung bình để nhận một thẻ Epic",
       "how_it_works": "Cách hoạt động",
-      "info_ranking": "Các gói được xếp hạng dựa trên số lượt mở kể từ lần nhận thẻ Epic gần nhất, có tính đến xác suất nhận thẻ Epic của từng gói. Con số hiển thị cho biết số lượt mở kể từ lần nhận thẻ Epic gần nhất cao hơn hoặc thấp hơn mức trung bình bao nhiêu lượt.",
+      "info_ranking": "Counts opens since this pack's last Epic, compared with its average.",
       "info_independent": "Mỗi lần mở gói đều có cùng xác suất. Kết quả trước đó không làm thay đổi cơ hội của bạn.",
       "below_average": "Below average",
       "at_average": "At average",
@@ -6051,6 +6347,29 @@
       "well_past_average": "Well past average",
       "far_past_average": "Far past average",
       "got_it": "Đã hiểu"
+    },
+    "collection": {
+      "value_label": "Collection value",
+      "no_value": "-",
+      "search": "Search collection",
+      "item_count": {
+        "one": "{{formattedCount}} item",
+        "other": "{{formattedCount}} items"
+      },
+      "newest": "Newest",
+      "oldest": "Oldest",
+      "highest_value": "Highest value",
+      "lowest_value": "Lowest value",
+      "rarity": "Rarity",
+      "grade": "Grade",
+      "name": "A–Z",
+      "card_label": "{{name}}, {{value}}",
+      "buyback_hours": "Buyback · {{count}}h left",
+      "buyback_minutes": "Buyback · {{count}}m left",
+      "empty": "No cards in your collection yet",
+      "browse_packs": "Browse packs",
+      "no_results": "No cards found",
+      "error": "Couldn't load your cards. Try again later."
     }
   },
   "collectible": {
@@ -6229,6 +6548,7 @@
     "notifications": "Thông báo",
     "metamask_orange": "MetaMask Orange",
     "join_metamask_orange": "Tham gia MetaMask Orange",
+    "orange_banner_subtitle": "Higher APY, lower trading fees, and more",
     "buy": "Mua",
     "scan": "Quét"
   },
@@ -6305,9 +6625,9 @@
     "reveal_seed_words": "Hiển thị Cụm từ khôi phục bí mật",
     "reset_account": "Đặt lại tài khoản",
     "state_logs_button": "Tải xuống nhật ký trạng thái",
-    "money_account_status": "Trạng thái Money Account",
-    "money_account_status_desc": "Xem thông tin gỡ lỗi về Money Account của bạn.",
-    "money_account_status_button": "Xem trạng thái Money Account",
+    "money_account_status": "MetaMask Money status",
+    "money_account_status_desc": "View debug information about MetaMask Money.",
+    "money_account_status_button": "View MetaMask Money status",
     "reveal_seed_words_button": "Hiển thị Cụm từ khôi phục bí mật",
     "reset_account_button": "Đặt lại tài khoản",
     "reset_account_confirm_button": "Có, đặt lại",
@@ -6342,6 +6662,9 @@
     "seedphrase_not_backed_up": "Quan trọng! Cụm từ khôi phục bí mật chưa được sao lưu",
     "seedphrase_backed_up": "Đã sao lưu Cụm Từ Khôi Phục Bí Mật",
     "back_up_now": "Sao lưu ngay",
+    "not_backed_up": "Not backed up",
+    "wallet_not_backed_up": "Important! {{walletName}} isn't backed up",
+    "wallets_not_backed_up": "Important! {{count}} wallets aren't backed up",
     "back_up_again": "Sao lưu lại",
     "view_hint": "Xem gợi ý",
     "privacy_mode": "Chế độ riêng tư",
@@ -6903,6 +7226,8 @@
         "expired_qr_description": "Tạo mã QR mới trên tiện ích mở rộng rồi quét lại trong vòng 60 giây.",
         "connection_failed_title": "Kết nối thất bại",
         "connection_failed_description": "Không thể kết nối với tiện ích mở rộng. Hãy thử quét lại.",
+        "camera_error_title": "Couldn't start camera",
+        "camera_error_description": "We couldn't start your camera. Try scanning again.",
         "try_again": "Thử lại",
         "permission_title": "Bật quyền truy cập camera",
         "permission_description": "Để quét mã QR, bạn cần cấp quyền truy cập camera cho MetaMask từ trình đơn cài đặt của thiết bị.",
@@ -6923,7 +7248,9 @@
       "import_failed_description": "Đã xảy ra lỗi khi thêm tài khoản từ tiện ích mở rộng. Vui lòng thử lại.",
       "import_failed_button": "Đóng",
       "verification_code_expires_in": "Hết hạn sau {{time}}",
-      "verification_code_expired": "Mã đã hết hạn. Hãy bắt đầu lại với mã QR mới.",
+      "verification_code_expired_title": "This code expired",
+      "verification_code_expired": "Get a new QR code to try again.",
+      "verification_code_expired_button": "Get new code",
       "import_summary": {
         "one_account_title": "Đã nhập 1 tài khoản",
         "accounts_title": "Đã nhập {{count}} tài khoản",
@@ -7743,6 +8070,11 @@
     "url_redirection_alert_title": "Bạn sắp truy cập một liên kết bên ngoài",
     "url_redirection_alert_desc": "Các liên kết có thể được sử dụng để cố gắng gian lận hoặc lừa đảo mọi người, vì vậy hãy đảm bảo chỉ truy cập các trang web mà bạn tin tưởng.",
     "label": "Quét mã QR",
+    "requested_by": "Requested by",
+    "consent_title": "Scan a QR code?",
+    "consent_description": "What you scan will be shared with this site or app. Never scan your Secret Recovery Phrase or private key.",
+    "sensitive_content_title": "This QR code can't be shared",
+    "sensitive_content_desc": "It looks like a Secret Recovery Phrase or private key. MetaMask never shares these with websites.",
     "open_settings": "Cài đặt",
     "camera_not_available": "Camera không có sẵn",
     "tron_address_not_supported": "Hiện tại không hỗ trợ địa chỉ Tron"
@@ -8144,8 +8476,8 @@
     "tx_details_free": "Miễn phí",
     "tx_details_not_available": "Không có sẵn",
     "smart_contract_interaction": "Tương tác với hợp đồng",
-    "money_account_deposit": "Transfer to Money account",
-    "money_account_withdraw": "Chuyển tiền từ Money Account",
+    "money_account_deposit": "Transfer to MetaMask Money",
+    "money_account_withdraw": "Transfer from MetaMask Money",
     "swaps_transaction": "Giao dịch hoán đổi",
     "bridge_transaction": "Cầu nối",
     "approve": "Phê duyệt",
@@ -8791,6 +9123,8 @@
     "erc1155_received_title": "Đã nhận NFT",
     "default_message_title": "MetaMask",
     "default_message_description": "Nhấn để xem",
+    "switched_account_toast_title": "Switched to {{accountName}}",
+    "switched_account_toast_description": "We changed your active account to view this page.",
     "feature_gate": {
       "price_alerts": {
         "title": "Đừng bỏ lỡ cảnh báo giá",
@@ -9388,6 +9722,7 @@
       "failed": "Đặt lệnh không thành công",
       "cancelled": "Đã hủy lệnh",
       "pending": "Lệnh đang chờ xử lý",
+      "provider_removed": "Order status unavailable",
       "failed_description": "Đã xảy ra lỗi và {{provider}} không thể hoàn tất lệnh của bạn. Hãy thử lại hoặc sử dụng nhà cung cấp khác.",
       "continue_order_description": "Để tiếp tục lệnh, bạn sẽ cần chọn nút ở cuối trang này.",
       "the_provider": "nhà cung cấp",
@@ -9887,10 +10222,10 @@
     },
     "settings": {
       "title": "Xác minh 2 bước",
-      "description": "Tăng cường bảo mật cho các giao dịch Money Account.",
+      "description": "Adds protection to MetaMask Money transactions.",
       "manage": "Quản lý",
-      "notice": "Các phương thức này giúp tăng cường bảo vệ cho giao dịch trong Money Account. Bạn không thể dùng chúng để khôi phục ví.",
-      "notice_social_login": "Các phương thức này tăng cường bảo vệ cho các giao dịch trên Money Account và quá trình khôi phục ví của bạn.",
+      "notice": "These methods add protection to MetaMask Money transactions. They can’t recover your wallet.",
+      "notice_social_login": "These methods add protection to MetaMask Money transactions and to recovering your wallet.",
       "add": "Thêm",
       "on": "Bật",
       "passkeys": "Khóa truy cập",
@@ -10377,7 +10712,7 @@
       "strategies": {
         "rate_unavailable_subtitle": "Sinh lời trên số dư của bạn",
         "money": {
-          "title": "Money Account",
+          "title": "MetaMask Money",
           "info_rows": {
             "row_1": "Sinh lời lên đến ~{{percentage}}% APY trên số dư của bạn",
             "row_2": "Không bị khóa — giao dịch hoặc rút tiền bất cứ lúc nào",
@@ -10570,7 +10905,7 @@
   },
   "earn_module": {
     "new_tag": "Mới",
-    "money_account": "Money Account",
+    "money_account": "MetaMask Money",
     "get_started": "Bắt đầu",
     "rate_apy": "APY {{percentage}}%",
     "rate_apr": "APR {{percentage}}%",
@@ -10582,7 +10917,7 @@
     "assets_unavailable": "Không thể tải một số cơ hội sinh lời.",
     "retry": "Thử lại",
     "stake_or_lend_description": "Ký gửi hoặc cho vay tiền mã hóa để sinh lời. Lãi suất thay đổi tùy theo tài sản và chiến lược",
-    "money_fallback_description": "Thêm tài sản vào Money Account của bạn để bắt đầu sinh lời",
+    "money_fallback_description": "Add funds to MetaMask Money to start earning.",
     "more_ways_to_earn": "Thêm nhiều cách để sinh lời",
     "empty_state_description": "Hiện không có cơ hội sinh lời nào.",
     "view_more": "Xem thêm"
@@ -10598,15 +10933,20 @@
     "balance_unavailable_value": "$—",
     "balance_unavailable_banner_description": "Chúng tôi tạm thời không thể hiển thị số dư của bạn. Tiền của bạn vẫn an toàn — hãy thử lại sau.",
     "balance_retry": "Thử lại",
-    "balance_no_account": "Không tìm thấy Money Account",
+    "balance_no_account": "No MetaMask Money account found",
     "balance_hide_hint": "Ẩn số dư của bạn",
     "balance_show_hint": "Hiện số dư của bạn",
+    "srp_backup_banner": {
+      "title": "Back up your Secret Recovery Phrase",
+      "description": "You’ll need it to access MetaMask Money on new devices.",
+      "cta": "Back up now"
+    },
     "onboarding": {
       "step_1": {
         "title": "Sinh lời lên đến {{apy}}% APY",
-        "title_no_apy": "Nạp tiền vào Money Account của bạn",
-        "description": "Nạp tiền vào Money Account và theo dõi số dư tăng trưởng với lãi suất APY lên đến {{apy}}% (có thể thay đổi).",
-        "description_no_apy": "Nạp tiền vào Money Account và theo dõi số dư tăng trưởng.",
+        "title_no_apy": "Add funds to MetaMask Money",
+        "description": "Add funds to MetaMask Money and earn up to {{apy}}% APY (variable).",
+        "description_no_apy": "Add funds to MetaMask Money to start earning.",
         "cta": "Nạp tiền"
       },
       "step_2": {
@@ -10647,8 +10987,8 @@
     "vba_home_card": {
       "get_started": {
         "title": "Chuyển đổi sang đô-la kỹ thuật số",
-        "description": "Gửi BRL, USD hoặc EUR từ ngân hàng của bạn và nhận mUSD trong Money Account. Không mất phí.",
-        "description_with_currency": "Gửi {{currency}} từ ngân hàng của bạn và nhận mUSD trong Money Account. Không mất phí.",
+        "description": "Send BRL, USD, or EUR from your bank and get mUSD in MetaMask Money. No fees.",
+        "description_with_currency": "Send {{currency}} from your bank and get mUSD in MetaMask Money. No fees.",
         "cta": "Bắt đầu"
       },
       "account_is_ready": {
@@ -10680,16 +11020,16 @@
     },
     "first_time_deposit": {
       "title": "Bạn đã sẵn sàng",
-      "content": "Tiền đã nằm trong Money Account —\n và đang tự sinh lời.",
+      "content": "It’s in MetaMask Money —\n and already earning.",
       "button_text": "Hoàn tất"
     },
     "rive_onboarding": {
-      "step1_title": "Money Account đã ra mắt",
+      "step1_title": "MetaMask Money is here",
       "step1_body": "Sinh lời lên đến {{percentage}}% APY trên số dư của bạn, áp dụng cho toàn bộ ví của bạn.",
       "step1_footer_text": "APY có thể thay đổi và không được đảm bảo.",
       "step2_title": "Tự động sinh lời",
       "step2_body": "Chuyển đồng ổn định mà không mất phí chuyển đổi. Tài sản bắt đầu sinh lời ngay lập tức.",
-      "step2_footer_text": "Money Account sử dụng hạ tầng Veda.",
+      "step2_footer_text": "MetaMask Money uses Veda infrastructure.",
       "step3_title": "Chi tiêu ở bất kỳ đâu",
       "step3_body": "Sử dụng tiền mã hóa của bạn ở bất cứ đâu trên thế giới có chấp nhận Mastercard.",
       "step3_body_coming_soon": "Sắp ra mắt! Sử dụng tiền mã hóa của bạn ở bất cứ đâu trên thế giới có chấp nhận Mastercard.",
@@ -10716,7 +11056,7 @@
         "current_apy_disclaimer": "APY hiện tại, có thể thay đổi và không được đảm bảo."
       },
       "balance_cta": {
-        "description_prefix": "Nạp {{symbol}} vào Money Account của bạn và sinh lời lên đến ",
+        "description_prefix": "Add your {{symbol}} to MetaMask Money and earn up to ",
         "description_suffix": " trong một năm.",
         "earn_apy": "Nhận {{apy}}% APY",
         "earnings_tooltip_accessibility_label": "Tìm hiểu về lợi nhuận ước tính"
@@ -10737,6 +11077,7 @@
       "lifetime": "Trọn đời",
       "projected_in_1_year": "Dự kiến sau 1 năm",
       "projection_disclaimer": "Dựa trên số dư và APY hiện tại",
+      "payouts_disclaimer_v2": "Payouts are accrued daily and paid in MetaMask USD.",
       "chart_bucket_accessibility_label": "{{date}}, {{amount}}",
       "chart_bucket_unavailable_accessibility_label": "{{date}}, không có dữ liệu",
       "add_funds": "Nạp tiền",
@@ -10784,6 +11125,16 @@
         "average_apy": "APY trung bình trong 30 ngày",
         "average_apy_value": "APY {{value}}%",
         "average_apy_zero": "—",
+        "incentives_rate": "Incentives rate",
+        "incentives_rate_value": "{{value}}%",
+        "platform_fee": "Platform fee",
+        "platform_fee_value": "{{value}}%",
+        "platform_fee_description": "A yearly fee on your MetaMask Money balance. Your APY already reflects this fee.",
+        "performance_fee": "Performance fee",
+        "performance_fee_value": "{{value}}%",
+        "performance_fee_description": "A share of the yield MetaMask Money earns, charged only when it hits its performance target. Your APY already reflects this fee.",
+        "incentives_rate_description": "Extra yield that MetaMask pays from its own funds, with support from Monad. It’s included in the APY and can change or end at any time.",
+        "fee_tooltip_got_it": "Got it",
         "lockup_period": "Thời gian khóa",
         "lockup_period_value": "Không có",
         "managed_by": "Đơn vị quản lý",
@@ -10793,7 +11144,7 @@
       },
       "risks_and_disclosures": {
         "title": "Rủi ro và Công bố",
-        "description": "MetaMask Tài chính không phải là tài khoản ngân hàng, tài khoản tiết kiệm hay sản phẩm tiền gửi được bảo hiểm. APY có thể thay đổi và không được đảm bảo. Sử dụng MetaMask Money Account có thể phát sinh rủi ro liên quan đến hợp đồng thông minh, giao thức, thanh khoản và các rủi ro khác. Bạn có thể mất một phần hoặc toàn bộ số tiền của mình. Có giới hạn theo khu vực. Áp dụng điều khoản."
+        "description": "MetaMask Money is not a bank account, savings account, or insured deposit product. APY is variable and not guaranteed. MetaMask Money involves smart contract, protocol, liquidity, and other risks, and you may lose some or all of your funds. Subject to regional restrictions. Terms apply."
       },
       "error": "Không thể tải thông tin tiền lãi. Hãy thử lại.",
       "retry": "Thử lại",
@@ -10801,7 +11152,8 @@
       "estimated_monthly": "Hằng tháng",
       "estimated_lifetime": "Trọn đời",
       "monthly_info_label": "Thông tin lợi nhuận hằng tháng",
-      "lifetime_info_label": "Thông tin lợi nhuận trọn đời"
+      "lifetime_info_label": "Thông tin lợi nhuận trọn đời",
+      "loading_earnings": "Loading earnings"
     },
     "how_it_works": {
       "title": "Cách hoạt động",
@@ -10820,7 +11172,7 @@
       "title": "Kiếm lợi nhuận từ tiền mã hóa của bạn",
       "description": "Xem tiền của bạn có thể tăng trưởng theo thời gian như thế nào bằng cách chuyển đổi tiền mã hóa sang mUSD.",
       "description_with_amounts_prefix": "Thêm",
-      "description_with_amounts_middle": "tài sản vào Money Account và bạn có thể sinh lời lên đến",
+      "description_with_amounts_middle": "in assets to MetaMask Money and you could earn up to",
       "description_with_amounts_suffix": "trong một năm.",
       "add": "Thêm",
       "convert_cta": "Chuyển đổi tiền mã hóa của bạn",
@@ -10902,7 +11254,7 @@
       "contact_support": "Liên hệ bộ phận hỗ trợ"
     },
     "mfa": {
-      "card_title": "Bảo vệ Money Account của bạn",
+      "card_title": "Protect MetaMask Money",
       "card_description": "Thêm xác minh 2 bước cho các giao dịch.",
       "card_cta": "Thiết lập ngay",
       "intro_title": "Bảo vệ tài khoản của bạn bằng khóa truy cập",
@@ -10911,7 +11263,7 @@
       "intro_benefit_devices": "Sử dụng trên các thiết bị của bạn",
       "intro_benefit_approve": "Chấp thuận mọi giao dịch trên Tài chính",
       "intro_cta": "Thêm khóa truy cập",
-      "intro_screen_title": "Bảo vệ\nMoney Account của bạn",
+      "intro_screen_title": "Protect\nMetaMask Money",
       "intro_screen_description": "Xác nhận chính bạn thực hiện giao dịch trước khi tiền được chuyển. Biện pháp này giúp tăng cường bảo vệ ngay cả khi mật khẩu hoặc cụm từ khôi phục của bạn bị lộ.",
       "intro_continue": "Tiếp tục",
       "intro_not_now": "Không phải bây giờ",
@@ -10921,25 +11273,25 @@
       "failed_description": "Đã xảy ra sự cố.",
       "failed_retry": "Thử lại",
       "enabled_title": "Đã bật xác minh 2 bước",
-      "enabled_description": "Khóa truy cập được sử dụng để xác nhận mọi giao dịch trên Money Account, giúp bảo vệ bạn khỏi các giao dịch chuyển tiền trái phép.",
+      "enabled_description": "Passkeys are used to confirm every MetaMask Money transaction, protecting you from unauthorized transfers.",
       "got_it": "Đã hiểu",
       "send_blocked_title": "Đang thiết lập xác minh",
-      "send_blocked_description": "Bạn có thể sử dụng Money Account sau khi hoàn tất thiết lập. Quá trình này mất khoảng 1 phút.",
+      "send_blocked_description": "MetaMask Money will be ready to use once setup is complete. This takes about a minute.",
       "more_sheet_title": "Xác minh 2 bước",
       "more_sheet_description": "Bảo vệ các giao dịch của bạn trên Tài chính.",
       "turn_off_title": "Tắt xác minh 2 bước",
-      "turn_off_description": "Money Account của bạn sẽ mất một lớp bảo vệ bổ sung. Nếu một phương thức bảo mật khác bị xâm phạm, nguy cơ xảy ra giao dịch trái phép sẽ tăng lên.",
+      "turn_off_description": "MetaMask Money will no longer have an extra layer of protection. If another security method is compromised, unauthorized transactions become more likely.",
       "turn_off_cta": "Tắt",
       "turn_off_verify_description": "Xác nhận chính bạn yêu cầu tắt xác minh 2 bước",
       "cancel": "Hủy",
       "badge_label": "Đã bật xác minh 2 bước",
       "toast_on": "Đã bật xác minh 2 bước",
       "toast_off": "Đã tắt xác minh 2 bước",
-      "sign_in_verify_description": "Sử dụng khóa truy cập hoặc phương thức khác để truy cập Money Account của bạn.",
-      "sign_in_toast": "Money Account đã sẵn sàng",
-      "signing_in_title": "Đang đăng nhập vào Money Account của bạn",
-      "sign_in_failed_title": "Không thể đăng nhập vào Money Account của bạn",
-      "sign_in_failed_description": "Số tiền của bạn vẫn an toàn. Hãy thử lại để sử dụng Money Account trên thiết bị này."
+      "sign_in_verify_description": "Use your passkey or another method to access MetaMask Money.",
+      "sign_in_toast": "MetaMask Money is ready",
+      "signing_in_title": "Signing in to MetaMask Money",
+      "sign_in_failed_title": "Couldn't sign in to MetaMask Money",
+      "sign_in_failed_description": "Your funds are safe. Try again to use MetaMask Money on this device."
     },
     "transfer_sheet": {
       "move_title": "Chuyển tiền",
@@ -10953,7 +11305,7 @@
     "musd_rescue_send": {
       "title": "Gửi",
       "your_funds_are_safe_title": "Your funds are safe",
-      "your_funds_are_safe_description": "{{amount}} of your mUSD is in your Money account but isn't earning yet. Send the funds back to your MetaMask account, then add them again.",
+      "your_funds_are_safe_description": "{{amount}} of your mUSD is in MetaMask Money but isn't earning yet. Send the funds back to your MetaMask account, then add them again.",
       "to_label": "Đến",
       "receive_label": "Nhận",
       "est_time_label": "Thời gian ước tính",
@@ -10984,21 +11336,30 @@
       "deposit_success_title_convert": "Chuyển đổi hoàn tất",
       "deposit_success_title_add_musd": "Đã nạp tiền",
       "deposit_success_title_card": "Đã nạp tiền",
-      "deposit_success_body": "Đã nạp {{amount}} vào Money Account.",
-      "deposit_success_body_no_amount": "Đã nạp tiền vào Money Account.",
+      "deposit_success_title_swap": "Funds added",
+      "deposit_success_body_swap": "{{amount}} added to MetaMask Money.",
+      "deposit_success_action_button_label_swap": "Take me to Money",
+      "deposit_success_body": "{{amount}} added to MetaMask Money.",
+      "deposit_success_body_no_amount": "Added to MetaMask Money.",
       "withdraw_in_progress_title": "Đang chuyển tiền",
+      "withdraw_in_progress_title_swap": "Withdrawal in progress",
       "withdraw_success_title": "Chuyển tiền hoàn tất",
+      "withdraw_success_title_swap": "Withdrawal complete",
       "withdraw_success_body": "Đã nạp {{amount}} vào {{destination}}.",
+      "withdraw_success_body_swap": "{{amount}} moved to {{accountName}}.",
       "withdraw_success_body_no_amount": "Đã nạp vào {{destination}}.",
       "withdraw_fallback_destination": "tài khoản của bạn",
       "deposit_failed_title_convert": "Chuyển đổi thất bại",
       "deposit_failed_title_add_musd": "Không thể nạp tiền",
       "deposit_failed_title_card": "Không thể nạp tiền",
+      "deposit_failed_title_swap": "Failed to add funds",
       "deposit_failed_body_convert": "Không thể chuyển đổi. Vui lòng thử lại.",
       "deposit_failed_body_add_musd": "Không thể nạp tiền. Vui lòng thử lại.",
+      "deposit_failed_body_swap": "Unable to add funds. Try again.",
       "deposit_declined_title_card": "Thanh toán bằng thẻ bị từ chối",
       "deposit_declined_body_card": "Giao dịch thanh toán bằng thẻ của bạn đã bị từ chối. Hãy thử lại hoặc chọn phương thức thanh toán khác.",
       "withdraw_failed_title": "Chuyển tiền thất bại",
+      "withdraw_failed_title_swap": "Withdrawal failed",
       "withdraw_failed_body": "Không thể chuyển tiền. Vui lòng thử lại.",
       "send_in_progress_title": "Đang gửi tiền",
       "send_success_title": "Đã gửi tiền",
@@ -11012,16 +11373,18 @@
     "apy_tooltip": {
       "subtitle": "Lợi suất phần trăm hằng năm",
       "lead": "Đây là mức lợi suất hiện tại trên số dư MetaMask Tài chính của bạn.",
-      "paragraph_1": "Money Account của bạn tự động sinh lời lên đến {{percentage}}%.",
-      "paragraph_1_premium": "Money Account của bạn được hưởng mức APY Cao cấp lên đến {{percentage}}% với MetaMask Orange.",
+      "paragraph_1": "Your MetaMask Money balance earns up to {{percentage}}% automatically.",
+      "paragraph_1_premium": "Your MetaMask Money balance earns up to {{percentage}}% with MetaMask Orange Premium APY.",
       "migration_upgrading": "Số tiền của bạn đang được chuyển sang kho tài sản Cao cấp. Mức APY hiển thị là mức của kho tài sản đang giữ tiền của bạn.",
       "migration_downgrading": "Số tiền của bạn đang được chuyển sang kho tài sản tiêu chuẩn. Mức APY hiển thị là mức của kho tài sản đang giữ tiền của bạn.",
       "how_it_works_title": "Cách hoạt động",
       "how_it_works_body": "Tiền lãi được cộng vào số dư theo thời gian thực, rồi tiếp tục sinh lời theo cơ chế lãi kép.",
       "why_it_changes_title": "Vì sao APY thay đổi",
+      "why_it_changes_body_v2": "APY is variable and isn’t guaranteed. It moves with borrowing demand and with incentives from MetaMask and Monad, which can change or end at any time.",
       "where_it_comes_from_title": "Lợi suất đến từ đâu",
+      "where_it_comes_from_body_v2": "The rate shown is an estimated Annual Percentage Yield (APY) based on current market conditions and current incentives. APY is variable and is not guaranteed. It combines returns from established DeFi lending markets with incentives that MetaMask pays from its own funds, with support from Monad. Incentives can change or end at any time. Funds go into a DeFi vault administered by Veda with risk oversight by Steakhouse Financial.",
       "paragraph_3": "Khi bạn liên kết MetaMask Card, các giao dịch mua sẽ được khấu trừ từ số dư này.",
-      "paragraph_4": "Money Account được hỗ trợ bởi Monad.",
+      "paragraph_4": "MetaMask Money is powered by Monad.",
       "learn_more": "Tìm hiểu thêm"
     },
     "estimated_balance_sheet": {
@@ -11039,17 +11402,17 @@
     "earnings_tooltip": {
       "monthly": {
         "title": "Lợi nhuận hằng tháng",
-        "body": "Tổng lợi nhuận bạn đã nhận được từ số dư Money Account trong 30 ngày qua."
+        "body": "The total you've earned on your MetaMask Money balance in the last 30 days."
       },
       "lifetime": {
         "title": "Thu nhập trọn đời",
-        "body": "Tổng lợi nhuận bạn đã nhận được từ số dư Money Account theo thời gian."
+        "body": "The total you've earned on your MetaMask Money balance over time."
       }
     },
     "earn_crypto_info_sheet": {
       "title": "Kiếm lợi nhuận từ tiền mã hóa của bạn",
       "body": "Ước tính này giả định rằng Lợi suất phần trăm hằng năm (APY) ở mức {{percentage}}% không thay đổi trong vòng một năm. APY có thể thay đổi và không được đảm bảo. Không có đảm bảo về lợi nhuận.",
-      "go_to_money_account": "Đi đến Money Account"
+      "go_to_money_account": "Go to MetaMask Money"
     },
     "activity": {
       "title": "Hoạt động",
@@ -11082,6 +11445,9 @@
       "card": "Thẻ",
       "purchase": "Mua hàng",
       "refund": "Hoàn tiền",
+      "membership": "Membership",
+      "membership_refund": "Membership refund",
+      "metamask": "MetaMask",
       "musd_back": "Hoàn tiền bằng mUSD",
       "converted": "Đã chuyển đổi",
       "depositing": "Đang nạp tiền",
@@ -11099,6 +11465,7 @@
       "card_title": "Giao dịch thẻ",
       "cashback_title": "Hoàn tiền bằng mUSD",
       "you_spent": "Bạn đã chi tiêu",
+      "you_paid": "You paid",
       "you_earned": "Bạn đã nhận được",
       "you_were_refunded": "Bạn đã được hoàn tiền",
       "completed": "Đã hoàn tất",
@@ -11129,66 +11496,72 @@
     },
     "earn_banner": {
       "title": "Sinh lời lên đến {{apy}}% APY",
-      "title_no_apy": "Tăng lợi nhuận với Money Account của bạn",
-      "description": "Nạp {{symbol}} vào Money Account của bạn — không có thời gian khóa hoặc không yêu cầu số dư tối thiểu.",
+      "title_no_apy": "Earn with MetaMask Money",
+      "description": "Add {{symbol}} to MetaMask Money—no lockups or minimums.",
       "cta": "Thêm {{symbol}}"
     },
     "how_it_works_page": {
       "header_title": "Tài chính",
       "section_title": "Cách hoạt động",
+      "description_1_v2": "Add mUSD to MetaMask Money and earn up to {{percentage}}% APY (variable) automatically. Funds go into a DeFi vault, administered by Veda with risk monitoring by Steakhouse Financial. The rate comes from third-party DeFi protocols, plus incentives from MetaMask and Monad, which can change or end at any time. No staking, no claiming, no lockups.",
       "description_2": "Số dư Tài chính của bạn là số dư để chi tiêu. Liên kết Thẻ MetaMask để chi tiêu tại hơn 150 triệu cửa hàng trên toàn cầu. Tiền của bạn vẫn sinh lời cho đến thời điểm bạn sử dụng.",
-      "description_3": "Money Account được hỗ trợ bởi Monad.",
+      "description_3": "MetaMask Money is powered by Monad.",
       "faq_title": "Câu hỏi thường gặp",
-      "faq_q1": "MetaMask Money Account là gì?",
-      "faq_a1": "Đây là tài khoản có mức APY biến động lên đến {{percentage}}%. Số tiền bạn nạp được giữ trong tài khoản dưới dạng mUSD và sinh lời với APY lên đến {{percentage}}%. mUSD là đồng ổn định của MetaMask được bảo chứng bằng đô-la Mỹ. Bạn có thể sử dụng hoặc rút tiền bất cứ lúc nào mà không chịu phí phạt. Bạn có thể chi tiêu bằng MetaMask Card tại hơn 150 triệu điểm chấp nhận Mastercard trên toàn thế giới.",
-      "faq_a1_no_apy": "Tài khoản sinh lời với APY biến động. Tiền bạn nạp vào được giữ trong tài khoản dưới dạng mUSD. mUSD là đồng ổn định của MetaMask được bảo chứng bằng đô-la Mỹ. Bạn có thể sử dụng hoặc rút tiền bất cứ lúc nào mà không bị phạt. Bạn có thể chi tiêu bằng MetaMask Card tại hơn 150 triệu điểm chấp nhận Mastercard trên toàn thế giới.",
-      "faq_q2": "MetaMask Money Account có an toàn không?",
-      "faq_a2": "Có, nhưng cũng như mọi sản phẩm DeFi, sản phẩm này có rủi ro. Đây là ví tự lưu ký, nghĩa là bạn có toàn quyền kiểm soát tài khoản bằng Cụm từ khôi phục bí mật. Rủi ro bao gồm sự cố hợp đồng thông minh, lỗ hổng giao thức bị khai thác, thiếu hụt thanh khoản, sự cố của bên thứ ba và các hạn chế theo pháp luật hoặc quy định. Money Account không được FDIC hay bất kỳ cơ quan chính phủ nào bảo hiểm. Bạn có thể chịu rủi ro mất tiền.",
+      "faq_q1": "What is MetaMask Money?",
+      "faq_a1": "An account that earns up to {{percentage}}% variable APY. You add funds, which are held in the account as mUSD, and earn up to {{percentage}}% APY. mUSD is MetaMask's dollar-backed stablecoin. There are no lockups, notice periods, or penalties. You can spend your funds via MetaMask Card at 150+ million Mastercard merchants worldwide.",
+      "faq_a1_no_apy": "An account that earns variable APY. You add funds, which are held in the account as mUSD. mUSD is MetaMask's dollar-backed stablecoin. There are no lockups, notice periods, or penalties. You can spend your funds via MetaMask Card at 150+ million Mastercard merchants worldwide.",
+      "faq_q2": "Is MetaMask Money safe?",
+      "faq_a2": "Yes, but like all DeFi products, it carries risk. It's a self-custodial wallet, meaning you have full control over your account with your Secret Recovery Phrase. Risks include smart-contract failures, protocol exploits, liquidity shortages, third-party failures, and legal or regulatory restrictions. MetaMask Money isn't insured by the FDIC or any government agency. There is a risk of loss.",
       "faq_q3": "Ai kiểm soát tiền của tôi trong MetaMask Tài chính?",
       "faq_a3": "Chính bạn. MetaMask là nền tảng tự lưu ký, vì vậy MetaMask không thể truy cập, đóng băng hoặc chuyển tiền của bạn. Đó là điểm khác biệt giữa chúng tôi với các ngân hàng và nền tảng tiền mã hóa có lưu ký. Không có bên thứ ba nào nắm giữ tiền của bạn. MetaMask Tài chính được liên kết với Cụm từ khôi phục bí mật chính của bạn, vì vậy hãy sao lưu và cất giữ cụm từ này ở nơi an toàn. Việc nhập tài khoản bằng Khóa riêng tư sẽ không khôi phục MetaMask Tài chính. Nếu mất Cụm từ khôi phục bí mật chính, bạn sẽ mất quyền truy cập vào số tiền của mình trong MetaMask Tài chính.",
       "faq_q11": "MetaMask Tài chính được liên kết với Cụm từ khôi phục bí mật nào?",
-      "faq_a11": "MetaMask Tài chính được liên kết với Cụm từ khôi phục bí mật chính của bạn. Đây là Cụm từ khôi phục bí mật đầu tiên trong ví của bạn: cụm từ bạn đã tạo khi thiết lập MetaMask hoặc cụm từ đầu tiên mà bạn đã nhập. Việc nạp tiền từ một tài khoản được liên kết với Cụm từ khôi phục bí mật khác không làm thay đổi điều này. Hãy sao lưu Cụm từ khôi phục bí mật chính và cất giữ ở nơi an toàn. Nếu mất cụm từ này, bạn sẽ mất quyền truy cập vào số tiền của mình trong MetaMask Tài chính.",
+      "faq_a11": "MetaMask Money is tied to your primary Secret Recovery Phrase. That's the first one in your wallet: the one you created or imported when you first set up MetaMask. Adding funds from an account on a different Secret Recovery Phrase doesn't change this. Back up your primary Secret Recovery Phrase and keep it somewhere safe. If you lose it, you lose access to your MetaMask Money funds.",
       "faq_q12": "Tôi đã cài đặt lại MetaMask và số dư trong MetaMask Tài chính của tôi đã biến mất. Chuyện gì đã xảy ra?",
       "faq_a12": "MetaMask Tài chính chỉ hiển thị số tiền được liên kết với Cụm từ khôi phục bí mật chính của bạn. Nếu trước tiên bạn khôi phục ví bằng một Cụm từ khôi phục bí mật khác, bạn sẽ thấy một MetaMask Tài chính khác. Để khôi phục số dư, hãy cài đặt lại MetaMask và nhập Cụm từ khôi phục bí mật chính trước tiên. Việc nhập tài khoản bằng Khóa riêng tư sẽ không khôi phục MetaMask Tài chính.",
-      "faq_q4": "Các khoản phí của MetaMask Money Account là gì?",
-      "faq_a4": "Bạn không mất phí mở Money Account hay nạp đồng ổn định. Bạn sẽ phải trả phí khi nạp token không phải là đồng ổn định. Ngoài ra còn có phí giao dịch bằng MetaMask Card, phí rút tiền tại ATM và chi phí chuyển đổi ngược sang nội tệ. ",
+      "faq_q4": "What fees does MetaMask Money charge?",
+      "faq_a4": "There's no fee to start using MetaMask Money and no fee to add stablecoins. You will get charged fees when adding non-stablecoin tokens. There are also fees associated with MetaMask Card transactions, ATM withdrawals, and local currency offramp costs. ",
       "faq_a4_link": "Xem chi tiết đầy đủ về các khoản phí của Thẻ tại đây.",
-      "faq_q5": "Tôi có thể sinh lời bao nhiêu với MetaMask Money Account?",
-      "faq_a5": "Lãi suất APY lên đến {{percentage}}%. Lãi suất này có thể thay đổi và biến động theo điều kiện thị trường. Lãi suất hiện tại luôn được hiển thị trong Money Account.",
-      "faq_a5_no_apy": "Lãi suất có thể thay đổi và biến động theo điều kiện thị trường. Lãi suất hiện tại luôn được hiển thị trong Money Account.",
+      "faq_q5": "How much can I earn with MetaMask Money?",
+      "faq_a5": "Up to {{percentage}}% APY. The rate is variable and fluctuates with market conditions. The current rate is always visible in MetaMask Money.",
+      "faq_a5_no_apy": "The rate is variable and fluctuates with market conditions. The current rate is always visible in MetaMask Money.",
       "faq_q6": "Lợi suất đến từ đâu?",
-      "faq_q7": "Tôi có thể nạp những token nào vào Money Account?",
-      "faq_a7": "Bạn có thể nạp các đồng ổn định và aToken sau đây vào Money Account của mình mà không mất phí chuyển đổi:\n\n{{tokenBullets}}\n\nBạn có thể nạp tất cả các token EVM khác vào Money Account, nhưng có thể phải trả phí tiêu chuẩn. Bạn cũng có thể nạp tiền vào Money Account bằng thẻ ghi nợ, thẻ tín dụng, tài khoản ngân hàng, PayPal, Apple Pay hoặc Google Pay.\n\nLưu ý: Hạn mức ban đầu là $100.000 cho mỗi token để đảm bảo thanh khoản.",
-      "faq_q8": "Tôi có thể rút tiền khỏi MetaMask Money Account bất cứ lúc nào không?",
-      "faq_a8": "Có. Bạn có thể giao dịch, gửi, chi tiêu hoặc rút toàn bộ số dư của mình bất cứ lúc nào mà không cần thông báo trước, không bị phạt và không mất phí rút tiền từ MetaMask. Trong trường hợp thanh khoản bị hạn chế, quá trình rút tiền có thể bị chậm tạm thời.",
-      "faq_q9": "Tôi có cần hoàn tất xác minh danh tính để sử dụng MetaMask Money Account không?",
-      "faq_a9": "Không. Việc mở Money Account không yêu cầu xác minh danh tính. Tuy nhiên, một số tính năng, bao gồm Thẻ và Chuyển đổi xuôi/ngược, yêu cầu phải xác minh. Việc kiểm tra được thực hiện bởi các nhà cung cấp dịch vụ bên thứ ba vận hành các dịch vụ được quản lý theo quy định, không phải bởi MetaMask. Nếu cần, bạn sẽ được hướng dẫn thực hiện quy trình này ngay trong ứng dụng khi đăng ký.",
-      "faq_q10": "MetaMask Money Account hiện có ở những quốc gia nào?",
+      "faq_a6_intro": "Your APY combines two things:",
+      "faq_a6_yield_item": "Yield: Your funds go into established DeFi protocols, like Aave and Morpho, where borrowers pay interest.",
+      "faq_a6_incentives_item": "Incentives: MetaMask adds incentives from its own funds, with support from Monad. They’re paid in mUSD and included in your APY, so there’s nothing to claim.",
+      "faq_a6_incentives_change_body": "Incentives can change or end at any time, which can lower your APY.",
+      "faq_a6_providers_body": "Steakhouse Financial, a third-party service provider, monitors how funds are allocated. Veda, a third-party infrastructure provider, deploys and maintains the vault smart contracts that hold your funds.",
+      "faq_q7": "What tokens can I add to MetaMask Money?",
+      "faq_a7": "You can add the following stablecoins and aTokens to MetaMask Money with no conversion fees:\n\n{{tokenBullets}}\n\nAll other EVM tokens can be added to MetaMask Money, but standard fees may apply. You can also add funds to MetaMask Money using a debit card, credit card, bank account, PayPal, Apple Pay, or Google Pay.\n\nNote: There's an initial limit of $100,000 per token to ensure liquidity.",
+      "faq_q8": "Are there lockups or withdrawal fees with MetaMask Money?",
+      "faq_a8": "No. MetaMask Money has no lockups, no notice periods or penalties, and no withdrawal fees from MetaMask. You have direct access to trade, send, spend, or withdraw your balance. If liquidity is tight, withdrawals may be temporarily delayed.",
+      "faq_q9": "Do I need to complete identity verification to use MetaMask Money?",
+      "faq_a9": "No, you don't need identity verification to use MetaMask Money. However, certain features, including Card and Ramps, do require verification. Checks are carried out by third-party providers that operate regulated services, not by MetaMask. If needed, you will be guided through the process inside the app during sign-up.",
+      "faq_q10": "Where is MetaMask Money available?",
       "faq_a10": "Hầu hết các quốc gia! Hiện tại, tài khoản Tài chính chưa khả dụng tại Vương quốc Anh và các quốc gia nằm trong danh sách trừng phạt của Hoa Kỳ.",
       "disclosures_title": "Rủi ro và Công bố",
-      "disclosures_body": "Money Account không phải là tài khoản ngân hàng, tài khoản tiết kiệm hoặc sản phẩm tiền gửi được bảo hiểm. Lãi suất APY có thể thay đổi và không được đảm bảo. Money Account có các rủi ro liên quan đến hợp đồng thông minh, giao thức, thanh khoản và các rủi ro khác, vì vậy bạn có thể mất một phần hoặc toàn bộ số tiền của mình. Việc sử dụng còn tùy thuộc vào các hạn chế theo khu vực. Có áp dụng các điều khoản và điều kiện."
+      "disclosures_body": "MetaMask Money is not a bank account, savings account, or insured deposit product. APY is variable and not guaranteed. MetaMask Money involves smart contract, protocol, liquidity, and other risks, and you may lose some or all of your funds. Subject to regional restrictions. Terms apply."
     },
     "geo_block": {
-      "title": "Money Account không khả dụng",
-      "description": "Money Account không khả dụng ở vị trí của bạn do hạn chế hoặc lệnh trừng phạt tại địa phương.",
+      "title": "MetaMask Money unavailable",
+      "description": "MetaMask Money isn't available in your location due to local restrictions or sanctions.",
       "button": "Tôi đã hiểu"
     },
     "deeplink_modal": {
       "button": "Tôi đã hiểu",
       "money_account_disabled": {
-        "title": "Money Account tạm thời không khả dụng",
-        "description": "Chúng tôi đang khắc phục sự cố. Money Account sẽ sớm hoạt động trở lại — vui lòng quay lại sau."
+        "title": "MetaMask Money is temporarily unavailable",
+        "description": "We're working on it. MetaMask Money will be back up shortly — check back soon."
       },
       "excluded_from_gradual_rollout": {
-        "title": "Money Account sắp ra mắt",
-        "description": "Chúng tôi đang triển khai Money Account theo từng giai đoạn để đảm bảo mọi thứ hoạt động ổn định. Vui lòng quay lại sau."
+        "title": "MetaMask Money is on its way",
+        "description": "We're rolling out MetaMask Money gradually to make sure everything works smoothly. Check back soon."
       }
     },
     "account_status": {
-      "title": "Trạng thái Money Account",
+      "title": "MetaMask Money status",
       "loading": "Đang tải…",
-      "no_account": "Không tìm thấy Money Account cho ví này.",
-      "address_title": "Địa chỉ Money Account",
+      "no_account": "No MetaMask Money account found for this wallet.",
+      "address_title": "MetaMask Money address",
       "copy": "Sao chép {{label}}",
       "copied": "Đã sao chép {{label}}",
       "not_available": "Không có sẵn",
@@ -11485,7 +11858,7 @@
   "confirm": {
     "cancel": "Hủy",
     "confirm": "Xác nhận",
-    "membership_top_up_info": "Chúng tôi sẽ nạp {{amount}} vào Money Account của bạn để chi trả cho khoản thanh toán này.",
+    "membership_top_up_info": "We’ll add {{amount}} to MetaMask Money to cover this payment.",
     "pay_with_bottom_sheet": {
       "title": "Thanh toán bằng",
       "receive_title": "Nhận",
@@ -11501,7 +11874,7 @@
       "other_assets": "Tài sản khác",
       "other_assets_description": "Chọn từ các token của bạn",
       "other_assets_receive_description": "Chọn token bạn muốn nhận",
-      "money_account": "Money Account",
+      "money_account": "MetaMask Money",
       "no_deposit_fee": "Không mất phí gửi tiền"
     },
     "staking_footer": {
@@ -11729,7 +12102,7 @@
         "bullet_backed_title": "Được bảo chứng bởi những tên tuổi quen thuộc",
         "bullet_backed_body": "BlackRock quản lý khoản dự trữ và JPMorgan Chase lưu giữ khoản dự trữ này. Bridge, một công ty thuộc Stripe, phát hành mUSD.",
         "bullet_earns_title_prefix": "Sinh lời lên đến ",
-        "bullet_earns_body": "Tự động bắt đầu sinh lời trong MetaMask Money Account của bạn.",
+        "bullet_earns_body": "It starts earning automatically in MetaMask Money.",
         "bullet_no_lockups_title": "Không bị khóa vốn",
         "bullet_no_lockups_body": "Bạn có thể hoán đổi hoặc gửi tiền mà không cần báo trước hay chịu phí phạt."
       }
@@ -12174,6 +12547,8 @@
     "quote_stream_complete_retry": "Hiện không thể lấy báo giá. Hãy thử lại.",
     "quote_stream_complete_amount_too_high": "Không có báo giá. Hãy thử một số lượng nhỏ hơn.",
     "quote_stream_complete_amount_too_low": "Không có báo giá. Hãy thử một số lượng lớn hơn.",
+    "quote_stream_complete_money_account_operation": "Use MetaMask Money to add funds or withdraw {{symbol}} on {{networkName}}.",
+    "quote_stream_complete_money_account_operation_cta": "Go to MetaMask Money",
     "quote_stream_complete_slippage_too_high": "Trượt giá quá cao. Hãy thử giảm cài đặt trượt giá.",
     "quote_stream_complete_slippage_too_low": "Trượt giá quá thấp. Hãy thử tăng cài đặt trượt giá.",
     "quote_stream_complete_token_not_supported": "Token này không được hỗ trợ. Hãy thử dùng token khác.",
@@ -12445,10 +12820,16 @@
       "confirm_button": "Xác nhận"
     },
     "add_wallet": "Thêm ví",
+    "add_wallet_create": "Create a new wallet",
+    "add_wallet_create_description": "Generate a new Secret Recovery Phrase",
     "add_wallet_srp_description": "Sử dụng Cụm từ khôi phục bí mật của bạn",
     "add_wallet_private_key_description": "Sử dụng khóa riêng tư",
     "add_wallet_hardware_description": "Sử dụng Bluetooth hoặc mã QR",
     "add_hardware_wallet": "Thêm ví cứng",
+    "create_wallet_error_title": "Couldn't create wallet",
+    "create_wallet_error_message": "Something went wrong while creating your wallet. Please try again.",
+    "wallet_created_toast": "{{walletName}} created",
+    "wallet_created_toast_fallback": "Wallet created",
     "syncing": "Đang đồng bộ",
     "link_metamask_extension": "Nhập từ MetaMask Extension",
     "link_metamask_extension_description": "Quét mã QR trong tiện ích mở rộng của bạn",
@@ -12646,6 +13027,7 @@
         "name": "Thẻ ảo",
         "price": "Miễn phí",
         "feature_1": "Thẻ ảo dùng cho Apple Pay và Google Pay",
+        "feature_1_google_pay": "Virtual card for Google Pay",
         "feature_2": "Thanh toán bằng tiền mã hoá (USDC, USDT, WETH, v.v.)"
       },
       "metal_card": {
@@ -13177,7 +13559,8 @@
         "contact_details": "Thông tin liên hệ",
         "contact_details_description": "Cập nhật email và số điện thoại của bạn",
         "add_to_digital_wallet": "Thêm vào ví kỹ thuật số",
-        "add_to_digital_wallet_description": "Thiết lập Apple Pay hoặc Google Pay"
+        "add_to_digital_wallet_description": "Thiết lập Apple Pay hoặc Google Pay",
+        "add_to_digital_wallet_description_google_pay": "Set up Google Pay"
       }
     },
     "contact_details": {
@@ -13615,7 +13998,7 @@
     "rebate": {
       "banner": "Bạn được hoàn {{percent}}% phí",
       "tooltip_title": "Phần thưởng giao dịch",
-      "tooltip_content": "Nhận lại {{percent}}% phí MetaMask của giao dịch này dưới dạng phần thưởng, được trả bằng mUSD vào Money Account của bạn. Không bao gồm phí mạng. Xem tab Phần thưởng để biết chi tiết."
+      "tooltip_content": "Get {{percent}}% of the MetaMask fee on this trade back as a reward, paid in mUSD to MetaMask Money. Network fees aren’t included. See the Rewards tab for details."
     },
     "auth_fail_title": "Lỗi không xác định.",
     "auth_fail_description": "Đã xảy ra lỗi không xác định khi xác thực tài khoản này với MetaMask Phần thưởng. Vui lòng thử lại sau.",
@@ -13719,6 +14102,7 @@
     "main_title": "Phần thưởng",
     "pro_member_badge_label": "Member",
     "vip": {
+      "dashboard_button_label": "VIP",
       "progress_to_next_tier": "Còn {{pointsRemaining}} điểm để lên bậc tiếp theo",
       "bps_unit": "bps",
       "badge_label": "VIP {{tier}}",
@@ -14016,6 +14400,11 @@
       "opting_in": "Đang xác nhận tham gia...",
       "opted_in": "Bạn đã tham gia chiến dịch này",
       "opt_in_error": "Không thể tham gia. Hãy thử lại.",
+      "opt_in_error_social_profile_already_joined": "This social profile has already joined this campaign with another account, so it can't join again.",
+      "opt_in_error_social_profile_required": "Set up a social profile with a username to join this campaign.",
+      "opt_in_error_social_profile_ambiguous": "Several social profiles are linked to your wallets, so we can't tell which one to use.",
+      "opt_in_error_social_profile_unavailable": "We couldn't check your social profile right now. Try again in a moment.",
+      "opt_in_error_subscription_deleted": "Your Rewards account was deleted, so it can't join this campaign.",
       "join_campaign": "Tham gia chiến dịch",
       "competition_closed_title": "Cuộc thi đã kết thúc",
       "competition_closed_description": "Rất tiếc, cuộc thi này không còn mở để bạn tham gia. Bạn có thể theo dõi bảng xếp hạng bên dưới và quay lại để xem các chiến dịch trong tương lai.",
@@ -14224,7 +14613,7 @@
       "title": "Nhận phần thưởng",
       "musd_money_title": "Sinh lời lên đến {{percentage}}% APY",
       "musd_disclaimer_accessibility_label": "Tuyên bố miễn trừ trách nhiệm về APY của mUSD",
-      "musd_subtitle": "Money Account đã ra mắt"
+      "musd_subtitle": "MetaMask Money is here"
     },
     "campaigns_view": {
       "title": "Chiến dịch",
@@ -14293,8 +14682,8 @@
       "predict_claim": "Đã nhận tiền thắng",
       "predict_deposit": "Tài khoản Dự đoán đã được nạp tiền",
       "predict_withdraw": "Rút tiền",
-      "money_account_deposit": "Transfer to Money account",
-      "money_account_withdraw": "Chuyển tiền từ Money Account",
+      "money_account_deposit": "Transfer to MetaMask Money",
+      "money_account_withdraw": "Transfer from MetaMask Money",
       "default": "Chi tiết giao dịch"
     },
     "label": {
@@ -14317,7 +14706,7 @@
       "you_sent": "Bạn đã gửi",
       "you_received": "Bạn đã nhận được",
       "token_received": "Đã nhận token",
-      "money_account": "Money Account",
+      "money_account": "MetaMask Money",
       "perps_account": "Hợp đồng vĩnh cửu của Tài khoản 1",
       "predictions_account": "Dự đoán của Tài khoản 1",
       "steps_completed": "Các bước (đã hoàn thành {{count}} bước)",
@@ -14688,6 +15077,7 @@
       "related_assets": "Tài sản liên quan",
       "perpetuals": "Hợp đồng vĩnh cửu",
       "predictions": "Dự đoán",
+      "rewards": "Rewards",
       "top_traders": "Nhà giao dịch hàng đầu",
       "defi": "DeFi",
       "nfts": "NFT",
@@ -14794,8 +15184,8 @@
       "active": "Đang hoạt động",
       "free_trial": "Dùng thử miễn phí",
       "overdue": "Quá hạn",
-      "deactivated": "Đã hủy kích hoạt",
-      "cancelled": "Đã hủy",
+      "deactivated": "Inactive",
+      "cancelled": "Canceled",
       "unavailable": "Không khả dụng"
     },
     "membership_value": "Membership value",
@@ -14914,10 +15304,10 @@
     },
     "money_upsell": {
       "pay_for_itself_prefix": "Your membership could pay for itself if you add",
-      "pay_for_itself_suffix": "to your Money account",
+      "pay_for_itself_suffix": "to MetaMask Money",
       "earn_more_prefix": "Bạn có thể kiếm được",
       "earn_more_suffix": "if you add your idle assets",
-      "add_funds": "Add funds to your Money account to start earning"
+      "add_funds": "Add funds to MetaMask Money to start earning"
     },
     "musd_back_locked": "Locked during free trial",
     "member_pricing": {
@@ -14951,28 +15341,28 @@
     "membership_alert": {
       "low_balance": {
         "title": "Nạp tiền trước {{date}}",
-        "title_no_date": "Your Money account is low.",
-        "description": "Số dư Money Account của bạn đang thấp. Hãy nạp tiền để duy trì tư cách thành viên.",
+        "title_no_date": "Your MetaMask Money balance is low.",
+        "description": "Your MetaMask Money balance is low. Add funds to keep your membership.",
         "description_no_date": "Add funds to keep your membership.",
         "action": "Thử lại"
       },
       "renewal_failed": {
         "title": "Gia hạn thất bại",
-        "description": "Số dư của bạn quá thấp. Hãy nạp tiền vào Money Account để khôi phục tư cách thành viên.",
+        "description": "Your balance is too low. Add funds to MetaMask Money to restore your membership.",
         "action": "Nạp tiền"
       },
       "payment_failed": {
         "title": "Thanh toán thất bại",
-        "description": "Nạp tiền vào Money Account để khôi phục tư cách thành viên.",
+        "description": "Add funds to MetaMask Money to restore your membership.",
         "action": "Nạp tiền"
       },
       "inactive": {
         "title": "Tư cách thành viên của bạn hiện không hoạt động",
-        "description": "Nạp tiền vào Money Account để tiếp tục được hưởng các quyền lợi của bạn.",
+        "description": "Add funds to MetaMask Money to regain access to your benefits.",
         "action": "Nạp tiền"
       },
       "cancelled": {
-        "title": "Tư cách thành viên của bạn đã bị hủy",
+        "title": "Your membership is canceled",
         "description": "Renew before {{date}} to continue receiving {{rate}} APY, 3% mUSD back, and more.",
         "description_no_rate": "Renew before {{date}} to continue receiving the member rate, 3% mUSD back, and more.",
         "action": "Gia hạn tư cách thành viên"
@@ -14993,33 +15383,40 @@
       "paid_for_itself_title": "Gói Pro đã tự hoàn vốn",
       "paid_for_itself_description": "Đã kiếm lại được kể từ khi tham gia — gấp {{multiplier}} lần phí thành viên {{fee}} của bạn.",
       "grow_title": "Tăng số dư của bạn",
-      "grow_description": "Every $1,000 in your Money account earns about {{yearly}} a year at up to {{rate}} APY.",
-      "grow_description_unavailable": "Every $1,000 in your Money account earns more with the member rate.",
+      "grow_description": "Every $1,000 in MetaMask Money earns about {{yearly}} a year at up to {{rate}} APY.",
+      "grow_description_unavailable": "Every $1,000 in MetaMask Money earns more with the member rate.",
       "add_money": "Nạp tiền"
     },
     "membership": {
       "header_title": "Quản lý gói thành viên",
       "title": "Gói của bạn",
+      "status": "Status",
       "plan": "Gói",
-      "membership_value": "Membership value",
+      "membership_value": "Your benefits",
       "payment_details": "Chi tiết thanh toán",
       "total": "Tổng cộng",
-      "total_with_original_a11y": "Was {{original}}, now {{total}}",
       "paying_with": "Thanh toán bằng",
       "money_account": "MetaMask Tài chính",
       "renews_on": "Gia hạn vào",
+      "billed_on": "Billed on",
       "ends_on": "Kết thúc vào",
       "ended_on": "Đã kết thúc vào",
-      "saved_per_year": "Saved {{amount}} a year",
       "manage": "Quản lý gói",
       "invoices": "Billing history",
       "invoices_in_progress": "Opening billing history",
       "invoices_failed": "We couldn't open your billing history. Try again.",
+      "withdraw_from_contract": "Withdraw from contract",
+      "withdraw_from_contract_description": "Within 14 days of joining. Full refund.",
       "cancel_membership": "Hủy gói thành viên",
       "cancel_not_allowed": "Hiện chưa thể hủy gói thành viên.",
       "resume_membership": "Khôi phục tư cách thành viên",
       "resume_in_progress": "Đang khôi phục tư cách thành viên",
-      "resume_failed": "Chúng tôi không thể khôi phục tư cách thành viên của bạn. Vui lòng thử lại."
+      "resume_failed": "Chúng tôi không thể khôi phục tư cách thành viên của bạn. Vui lòng thử lại.",
+      "resume_sheet": {
+        "title": "Welcome back to Orange",
+        "description": "Your membership is active again. You're back to earning {{apy}} APY, {{rate}} mUSD back and all your other member benefits.",
+        "cta": "Let's go"
+      }
     },
     "cancel_membership": {
       "title": "Why are you canceling your plan?",
@@ -15037,8 +15434,10 @@
       "cancellation_failed": "Chúng tôi không thể hủy tư cách thành viên của bạn. Vui lòng thử lại.",
       "post_cancel_sheet": {
         "title": "Gói thành viên của bạn đã được hủy",
-        "period_end_description": "Gia hạn trước {{date}} để tiếp tục hưởng mức APY {{apy}}, hoàn tiền {{rate}} bằng mUSD và nhiều quyền lợi khác.",
+        "period_end_title": "Your membership ends {{date}}",
+        "period_end_description": "You'll keep {{apy}} APY, {{rate}} mUSD back, and all your member benefits until then. Changed your mind? Resume anytime before {{date}}.",
         "immediate_description": "Gói thành viên của bạn đã kết thúc. Bạn không còn được hưởng mức APY {{apy}}, hoàn tiền {{rate}} bằng mUSD hay các quyền lợi thành viên khác.",
+        "resume": "Resume membership",
         "got_it": "Đã hiểu"
       }
     }
@@ -15049,10 +15448,10 @@
     "join_error": "Không thể kích hoạt gói thành viên Orange của bạn. Hãy thử lại.",
     "join_error_geo_blocked": "MetaMask Orange không khả dụng tại khu vực của bạn nên chúng tôi không thể kích hoạt gói thành viên cho bạn.",
     "join_error_feature_disabled": "MetaMask Orange hiện không khả dụng nên chúng tôi không thể kích hoạt gói thành viên cho bạn.",
-    "join_orange": "Tham gia Orange",
+    "join_orange": "Join MetaMask Orange",
     "start_free_trial": "Bắt đầu dùng thử miễn phí",
     "free_trial_description": "No commitment, cancel anytime",
-    "insufficient_balance": "Money Account của bạn không đủ số dư để đăng ký gói thành viên Orange.",
+    "insufficient_balance": "You don't have enough in MetaMask Money to start Orange membership.",
     "enable_stripe_test_clocks": "Bật đồng hồ Thử nghiệm Stripe (chỉ dành cho mục đích phát triển và thử nghiệm)",
     "pro": "Orange",
     "splash": {
@@ -15104,7 +15503,7 @@
     },
     "benefits": {
       "apy": {
-        "title": "APY lên đến 7% trên Money Account",
+        "title": "Up to 7% APY on MetaMask Money",
         "subtitle": "Thanh toán bằng mUSD, không bị khóa vốn"
       },
       "cashback": {
@@ -15147,7 +15546,7 @@
     },
     "benefits_description": {
       "apy": {
-        "description": "Khi là thành viên Orange, Money Account của bạn được hưởng mức APY lên đến khoảng 7% và được trả bằng mUSD. Người dùng không phải là thành viên được hưởng mức APY lên đến khoảng 4%.",
+        "description": "As an Orange member, your MetaMask Money balance earns up to ~7% APY, paid in mUSD. Non-members earn up to ~4% APY.",
         "description2": "APY có thể thay đổi và không được đảm bảo."
       },
       "cashback": {
@@ -15190,7 +15589,7 @@
       "active_title": "Tư cách thành viên của bạn đang có hiệu lực",
       "view_membership": "Xem tư cách thành viên",
       "failed_title": "Thanh toán thất bại",
-      "failed_body": "Chuyển tiền vào Money Account để tiếp tục được hưởng các quyền lợi của bạn.",
+      "failed_body": "Add funds to MetaMask Money to keep access to your benefits.",
       "try_again": "Thử lại",
       "ended_title": "Your membership didn’t start",
       "ended_body": "We couldn’t complete your membership payment. Join again to restart.",
