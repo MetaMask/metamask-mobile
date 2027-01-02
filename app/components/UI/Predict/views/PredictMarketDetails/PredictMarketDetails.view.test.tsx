@@ -166,9 +166,11 @@ const ELIGIBLE_USER_WITH_BUY_SHEET_AND_UP_DOWN = {
 /**
  * Slot end dates must stay ahead of the real clock: the up/down screen filters
  * out slots whose endDate has passed (`hasMarketEnded`), so fixed timestamps
- * expire and their pills stop rendering.
+ * expire and their pills stop rendering. The one-hour offset leaves room for
+ * slow CI workers without changing the live/next-slot relationship between the
+ * two fixtures.
  */
-const SLOT_END_MS = Date.now() + 2 * 60_000;
+const SLOT_END_MS = Date.now() + 60 * 60_000;
 
 /** `isCryptoUpDown` requires series metadata plus the crypto and up-or-down tags. */
 const CRYPTO_UP_DOWN_MARKET: PredictMarket = {
