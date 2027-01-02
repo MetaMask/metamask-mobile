@@ -841,9 +841,12 @@ export class PredictController extends BaseController<
    * `MM_PREDICT_SUBSCRIPTION_FEE_WAIVER_ENABLED` is `"true"`. Benefit lookup
    * failures never grant a fee waiver.
    *
+   * @param address - Signer address to link to the subscription.
    * @returns The fail-closed Predict fee policy.
    */
-  private async getPredictFeePolicy(): Promise<PredictFeePolicy | undefined> {
+  private async getPredictFeePolicy(
+    address: string,
+  ): Promise<PredictFeePolicy | undefined> {
     const skipFeatureFlagCheck =
       process.env.MM_PREDICT_SUBSCRIPTION_FEE_WAIVER_ENABLED === 'true';
 
@@ -858,6 +861,7 @@ export class PredictController extends BaseController<
     try {
       const benefits = await this.messenger.call(
         'SubscriptionController:getBenefits',
+        { address },
       );
 
       return resolvePredictFeePolicy({
@@ -2155,7 +2159,7 @@ export class PredictController extends BaseController<
       const provider = this.provider;
 
       const signer = this.getSigner();
-      const feePolicy = await this.getPredictFeePolicy();
+      const feePolicy = await this.getPredictFeePolicy(signer.address);
       const paramsWithFeePolicy = syncPreviewWithFeePolicy(params, feePolicy);
 
       return provider.previewOrder({
@@ -2186,7 +2190,7 @@ export class PredictController extends BaseController<
     try {
       const provider = this.provider;
       const signer = this.getSigner();
-      const feePolicy = await this.getPredictFeePolicy();
+      const feePolicy = await this.getPredictFeePolicy(signer.address);
       const paramsWithFeePolicy = syncPreviewWithFeePolicy(params, feePolicy);
 
       return provider.previewMaxBuyOrder({
@@ -2279,7 +2283,7 @@ export class PredictController extends BaseController<
     let previewWithFeePolicy: OrderPreview;
 
     try {
-      const feePolicy = await this.getPredictFeePolicy();
+      const feePolicy = await this.getPredictFeePolicy(activeOrderAddress);
       const syncedPreview = syncPreviewWithFeePolicy(params.preview, feePolicy);
       previewWithFeePolicy =
         await this.priceSubmitPreviewWithFeePolicy(syncedPreview);
